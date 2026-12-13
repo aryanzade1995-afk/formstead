@@ -1,0 +1,256 @@
+{
+  "samples": [
+    {
+      "materialId": "white_plaster",
+      "texture": "blender/assets/textures/white_plaster/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/white_plaster-1280.jpg",
+        "webFile": "public/specs/samples/white_plaster-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "5097221428003bbfecdc2abce6e04f12468abe0e478907add56fd95a3b2218ce",
+        "webSha256": "f1a19a29b4d645a7c219b691cb97fbb7efda794e130fcadebe9c0efc5005a5c4",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "lime_plaster",
+      "texture": "blender/assets/textures/lime_plaster/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/lime_plaster-1280.jpg",
+        "webFile": "public/specs/samples/lime_plaster-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "69c6220e337ac0c2f6cb5a3b2e05e79afa301470f91c9d57cdde64ea4c2876c3",
+        "webSha256": "2defa31735e6ff42f70c9ac7a2c266274f390db4df66a123cb6f6a95693e9d4b",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "exposed_concrete",
+      "texture": "blender/assets/textures/exposed_concrete/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/exposed_concrete-1280.jpg",
+        "webFile": "public/specs/samples/exposed_concrete-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "f4fdb5a2881cb876d010da63a337afdfed83eaaf122cb23880992e0dc11d38ba",
+        "webSha256": "f2838aef20c7e9032596642e8ebf285c35e2fa78721fab779d4110b3b9d0184f",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "grey_stone",
+      "texture": "blender/assets/textures/grey_stone/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/grey_stone-1280.jpg",
+        "webFile": "public/specs/samples/grey_stone-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "eaf91a3a095170244c3864ecdb04e0b0e95500d87a13357a06b7f7743b4f8eaf",
+        "webSha256": "f2d3eed18ec71cf9fb884f71678cba454bf26f67193d749874a2b578897bb348",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "sandstone",
+      "texture": "blender/assets/textures/sandstone/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/sandstone-1280.jpg",
+        "webFile": "public/specs/samples/sandstone-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "1bac60aac132112fecaa47609857e9be7e52a457ed96e9d9fe6d2a0b1d2a6e11",
+        "webSha256": "a3a5d466be5c6a95014a64b18c3f88d2bd8ce9ebc850fa8df28a0e923ff1fb73",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "teak_wood",
+      "texture": "blender/assets/textures/teak_wood/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/teak_wood-1280.jpg",
+        "webFile": "public/specs/samples/teak_wood-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "931818c9ef2bfe21cc160f4860bd8e88f55d1236368dab6e1ca153ba0bd9737a",
+        "webSha256": "282f42047cf3efedf943840e161879108722e8cda7c6484425bc4b40916ff91c",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "dark_wood",
+      "texture": "blender/assets/textures/dark_wood/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/dark_wood-1280.jpg",
+        "webFile": "public/specs/samples/dark_wood-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "6cf6327a1e6211d323fb22f5a35185e47cc8a03de1264503f0fa86b68fbee807",
+        "webSha256": "8a4b88121cbd7420b0a28de5708dea41d24d23541233ff3147559c9aee3c044e",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "terracotta_tile",
+      "texture": "blender/assets/textures/terracotta_tile/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/terracotta_tile-1280.jpg",
+        "webFile": "public/specs/samples/terracotta_tile-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "9ade642c495c5fe1798e0bb75640729ef0502e1c14bc8713b41e985a0927f14f",
+        "webSha256": "5d976a88171f46b691da5c6e3edd0f240109e457c2166ff3650c20f28d464416",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "granite_paving",
+      "texture": "blender/assets/textures/granite_paving/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/granite_paving-1280.jpg",
+        "webFile": "public/specs/samples/granite_paving-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "88625375835907db7c43319bc6d10f4171e71f7b0616107016a1f7fbda5f0f1c",
+        "webSha256": "4c6b3c3cc8443079e9b20c263e5769de945fb8a8d616a688ebd90c380989c854",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "grass",
+      "texture": "blender/assets/textures/grass/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/grass-1280.jpg",
+        "webFile": "public/specs/samples/grass-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "c4bd255e6e82564dd1f3d742d6655db9b5a902280ac160f025ac27c88ac4fbe8",
+        "webSha256": "834255e42ff2b6844982117e4769f1671b6f9e5fcbc0cc6b363bedb7f2feb18e",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "gravel",
+      "texture": "blender/assets/textures/gravel/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/gravel-1280.jpg",
+        "webFile": "public/specs/samples/gravel-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "fb8fbd986be57c224265917d1dfcacd021c7d5c6186562952becb1a3e1b0263a",
+        "webSha256": "92e8f9acb4b3a0e37305c6a59f4949dcb608ce99c520f239a020ad5e016d8f02",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "travertine",
+      "texture": "blender/assets/textures/travertine/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/travertine-1280.jpg",
+        "webFile": "public/specs/samples/travertine-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; ambientCG",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "15d7a0aaf0d818a57ba131ad0e5c3fc057057587ac39e5bc22392e37b1d8219e",
+        "webSha256": "d54bcd98973b927fdcd1b32c81bfce32ed1299a2c0b80bc99cee2f47a5a97650",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "metal_plate",
+      "texture": "blender/assets/textures/metal_plate/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/metal_plate-1280.jpg",
+        "webFile": "public/specs/samples/metal_plate-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Rob Tuytel / Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "2e0c9e4441fd046fd42ca0971d86f0560bd237218d0aa65fddb7bb6032de5daa",
+        "webSha256": "812f6df9c11b90c41111b35f4004fbb235a23d56a7a26805d3b541d5596e63a6",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    },
+    {
+      "materialId": "ceramic_tile",
+      "texture": "blender/assets/textures/floor_tiles_02/color.jpg",
+      "photo": {
+        "file": "public/specs/samples/ceramic_tile-1280.jpg",
+        "webFile": "public/specs/samples/ceramic_tile-800.jpg",
+        "kind": "visualisation",
+        "source": "blender://specification-room",
+        "licence": "CC0-1.0",
+        "credit": "Formstead EEVEE sample; Rob Tuytel / Poly Haven",
+        "verifiedBy": "render-audit: deterministic Blender sample, not a photograph",
+        "width": 1280,
+        "height": 800,
+        "sha256": "c850de1d9e09f01d4f9d5f5bb0244a98bb6caf8b64038ea65189614b0941a463",
+        "webSha256": "3d793241013cc6b4df46cfc1e3fa80b0111b33dbad36921cbaa7b7d08db434b2",
+        "caption": "Visualisation \u00b7 standard material room, not a supplier product or your generated plan"
+      }
+    }
+  ]
+}
