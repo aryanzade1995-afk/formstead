@@ -1,0 +1,29 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# One web service: builds the SPA and runs server/index.mjs, which serves
+# ../dist and proxies /api/render so the Gemini key never reaches the browser.
+services:
+  - type: web
+    name: brickpilot
+    runtime: docker
+    region: oregon
+    plan: free
+    healthCheckPath: /api/render/health
+    autoDeploy: true
+    envVars:
+      # Set these in the Render dashboard (Environment tab) — do not commit keys.
+      # Without GEMINI_API_KEY the render step still works, echoing the massing
+      # reference. Without the Supabase pair, accounts / saved designs are off.
+      - key: BUILDING_PROVIDER
+        value: "gemini"
+      - key: INTERIOR_PROVIDER
+        value: "gemini"
+      - key: BLENDER_REMOTE_URL
+        value: "https://dhruvplayz-brickpilot-blender.hf.space"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: COST_RESEARCH_ALLOWED_ORIGINS
+        sync: false
