@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { indexVilla } from '../src/lib/three/villaInspection.ts'
 import { prepareVillaScene } from '../src/lib/three/prepareVillaScene.ts'
 
 const visibleMeshes = root => {
@@ -46,4 +47,28 @@ test('returning to the villa shares repaired geometry but owns an independent hi
   assert.equal(a[0].geometry, b[0].geometry, 'remount must reuse the prepared GPU geometry')
   first.remove(a[0]); assert.equal(visibleMeshes(second).length, 1)
   assert.deepEqual(source.children.map(mesh => Array.from(mesh.geometry.attributes.position.array)), positions)
+})
+
+test('studio batches preserve separate floors and service visibility across inspection modes', () => {
+  const source = new THREE.Group(), mat = new THREE.MeshStandardMaterial()
+  for (const [name, y] of [['Column',1],['Column',4],['Pipe',1]]) {
+    for (const x of [1,2,3]) {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(.2,.5,.2),mat)
+      part.name = name
+      part.position.set(x,y,0)
+      source.add(part)
+    }
+  }
+  const floors=[{elevationMm:0,heightMm:3000},{elevationMm:3000,heightMm:3000}]
+  const scene = prepareVillaScene(source,1,false,false,false,false,undefined,floors)
+  const meshes=visibleMeshes(scene)
+  assert.equal(meshes.length,3)
+  const index=indexVilla(scene,floors)
+  index.apply('explode',1,[4])
+  const columns=visibleMeshes(scene)
+  assert.equal(columns.length,2)
+  assert.notEqual(columns[0].position.y,columns[1].position.y)
+  index.apply('whole',1)
+  assert.equal(visibleMeshes(scene).length,3)
+  assert.ok(meshes.every(m=>m.position.length()===0))
 })

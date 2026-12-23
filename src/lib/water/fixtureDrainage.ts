@@ -111,7 +111,8 @@ export function fixtureWasteConnection(f:DrainFixture3D):ServicePoint[]{
   if(f.wasteConnection)return f.wasteConnection
   const start=f.branch?.points[0];if(!start)return []
   const outlet=fixtureServicePorts(f).waste
-  const back={x:-Math.sin(f.rotation),y:Math.cos(f.rotation)}
+  const angle=Number.isFinite(f.rotation)?f.rotation:0
+  const back={x:-Math.sin(angle),y:Math.cos(angle)}
   const at=(distance:number,z:number)=>({...outlet,x:outlet.x+back.x*distance,y:outlet.y+back.y*distance,z})
   const points=['washbasin','unknown_sink','kitchen_sink'].includes(f.kind)?[outlet,at(0,outlet.z-130),at(70,outlet.z-130),at(70,outlet.z-60),at(140,outlet.z-60),at(140,start.z),{...start,y:at(140,start.z).y},start]:[outlet,{...outlet,z:start.z},{...start,y:outlet.y},start]
   return points.filter((p,i,all)=>!i||Math.hypot(p.x-all[i-1].x,p.y-all[i-1].y,p.z-all[i-1].z)>.01)
@@ -147,7 +148,8 @@ export function concealedFixtureWaste(f:DrainFixture3D,building:BuildingModel):S
 export function fixtureServicePorts(f:DrainFixture3D){
  const base=f.model?f.model.position[1]*1000:f.point.z+(f.kind==='kitchen_sink'?660:0)
  const height=f.model?f.model.size[1]*1000:f.kind==='washbasin'||f.kind==='unknown_sink'?850:f.kind==='kitchen_sink'?240:f.kind==='toilet'?650:850
- const back={x:-Math.sin(f.rotation),y:Math.cos(f.rotation)}
+ const angle=Number.isFinite(f.rotation)?f.rotation:0
+  const back={x:-Math.sin(angle),y:Math.cos(angle)}
  const depth=f.model?f.model.size[2]*1000:f.depthMm
  const at=(rear:number,z:number)=>({x:f.point.x+back.x*rear,y:f.point.y+back.y*rear,z})
  const waste=f.kind==='kitchen_sink'?at(0,base+height*.12):f.kind==='washbasin'||f.kind==='unknown_sink'?at(0,base+height*.78):f.kind==='washing_machine'?at(depth*.4,base+350):at(0,f.point.z+20)

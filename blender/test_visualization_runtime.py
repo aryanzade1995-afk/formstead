@@ -34,7 +34,7 @@ def main(argv):
         assert camera.type == "CAMERA"
         assert all(.065 <= p.x <= .935 and .065 <= p.y <= .935 and p.z > 0 for p in
                    (world_to_camera_view(scene, camera, point) for point in points)), f"Clipped architecture in {name}"
-    assert scene.render.engine in ("CYCLES", "BLENDER_EEVEE_NEXT")
+    assert scene.render.engine in ("CYCLES", "BLENDER_EEVEE", "BLENDER_EEVEE_NEXT")
     assert scene.view_settings.view_transform == "AgX"
     assert scene.cycles.use_denoising and scene.cycles.transmission_bounces >= 6
     profiles = [obj for obj in scene.objects if obj.get("finish_profile_depth_mm")]

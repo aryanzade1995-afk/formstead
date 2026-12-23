@@ -147,9 +147,14 @@ export function generateDirections(model: CanonicalModel, inspiration?: Inspirat
 
 /** Explore plan variety before exterior novelty. The recorded seed is the
  * actual passing plan seed, so pinning never re-runs a different search. */
-export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?:FormVersion,onPlan?:(plan:Design,index:number)=>void):{plan:Design;massing:MassingType;planSeed:number}[]{
+export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?:FormVersion,onPlan?:(plan:Design,index:number)=>void,onSearch?:(attempt:number)=>void):{plan:Design;massing:MassingType;planSeed:number}[]{
   const minimum=model.floors.reduce((sum,f)=>sum+f.spaces.filter(s=>!s.outdoor).reduce((area,s)=>area+s.min,0),0)
   if(minimum>model.envelope.width*model.envelope.depth/1e6*model.floors.length)return []
+  let attempts = 0
+  const reportAttempt = () => {
+    attempts++
+    if (attempts % 8 === 0) onSearch?.(attempts)
+  }
   if(formVersion&&model.brief.style.character==='modern-box'&&(!model.brief.style.composition||
     (MODERN_DIRECTION_COMPOSITIONS as readonly string[]).includes(model.brief.style.composition))) {
     const proposals:{plan:Design;massing:MassingType;planSeed:number}[]=[]
@@ -158,6 +163,7 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
       if(composition)brief.style.composition=composition;else delete brief.style.composition
       const variant=compile(brief),families=compositionFamilies(variant)??['rectangular','stepped','l-shape'] as PlateFamily[]
       for(let attempt=0;attempt<24;attempt++) {
+        reportAttempt()
         const seed=model.brief.variation+(round*16+Math.floor(attempt/families.length))*7919
         const family=families[attempt%families.length]
         const frontage=wide?'wide' as const:undefined
@@ -212,6 +218,7 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
   }
   // Put real wide, street-facing geometry into the candidate pool first.
   for(const want of wants.slice(0,16)){
+    reportAttempt()
     const plan=generateOne(model,want.family,want.seed,model.seed.split('-')[0],false,true,undefined,formVersion,'wide')
     if(plan&&horizontalPlan(plan)){plan.planSeed=want.seed;plan.planRecipe={family:want.family,seed:want.seed,version:'resplan-ridge-retrieval-v1',frontage:'wide'};add(plan)}
     if(plans.filter(p=>horizontalPlan(p.plan)).length>=2)break
@@ -219,6 +226,7 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
   // Test single concrete recipes, rather than nesting a full 12-candidate
   // generate() search inside every diversity candidate. Preserve exact replay.
   for(const want of wants){
+    reportAttempt()
     const plan=generateOne(model,want.family,want.seed,model.seed.split('-')[0],false,true,undefined,formVersion)
     if(plan){plan.planSeed=want.seed;plan.planRecipe={family:want.family,seed:want.seed,version:'resplan-ridge-retrieval-v1'}}
     add(plan)
@@ -226,6 +234,7 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
   }
   // Difficult plots retain the existing validated search as a bounded fallback.
   if(plans.length<count)for(const want of wants.slice(0,count*2)){
+    reportAttempt()
     add(generate(model,{massing:want.family,seed:want.seed,formVersion}))
     if(plans.length>=count)break
   }

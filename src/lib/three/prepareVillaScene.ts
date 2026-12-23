@@ -1,6 +1,7 @@
 import {exteriorRoleColour} from '../model/exteriorPalette.ts'
 import type {FacadeDesign} from '../model/facadeDesign.ts'
 import * as THREE from 'three'
+import { stageFor } from './villaInspection.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { completeBalconyShades } from './balconyShades.ts'
 import { separateCoplanar } from './separateCoplanar.ts'
@@ -12,8 +13,8 @@ import {stabilizeSurfaceDepth} from './stableSurfaceDepth.ts'
 // same static villa. Each canvas gets its own hierarchy and shares prepared data.
 const prepared = new WeakMap<THREE.Object3D, Map<string, THREE.Object3D>>()
 
-export function prepareVillaScene(source: THREE.Object3D, anisotropy: number, separateRoofTanks=false, gardenShade=false, replaceParkedCars=false, facadeDesign=false, exteriorPalette?:FacadeDesign['exteriorPalette']) {
-  const key=`${anisotropy}:${separateRoofTanks}:${gardenShade}:${replaceParkedCars}:${facadeDesign}:${exteriorPalette??''}`
+export function prepareVillaScene(source: THREE.Object3D, anisotropy: number, separateRoofTanks=false, gardenShade=false, replaceParkedCars=false, facadeDesign=false, exteriorPalette?:FacadeDesign['exteriorPalette'], inspectionFloors?: {elevationMm:number;heightMm:number}[]) {
+  const key=`${inspectionFloors?.map(f=>f.elevationMm+'-'+f.heightMm).join(',')??''}:${anisotropy}:${separateRoofTanks}:${gardenShade}:${replaceParkedCars}:${facadeDesign}:${exteriorPalette??''}`
   let variants = prepared.get(source)
   if (!variants) { variants = new Map(); prepared.set(source, variants) }
   let template = variants.get(key)
@@ -64,7 +65,7 @@ export function prepareVillaScene(source: THREE.Object3D, anisotropy: number, se
     completeBalconyShades(template)
     separateCoplanar(template)
     stabilizeSurfaceDepth(template)
-    batchOpaqueMeshes(template)
+    batchOpaqueMeshes(template, inspectionFloors)
     refineMaterialResponse(template)
     variants.set(key, template)
   }
@@ -73,10 +74,13 @@ export function prepareVillaScene(source: THREE.Object3D, anisotropy: number, se
 
 /** Bake static opaque pieces into one mesh per material/layout. Glass remains
  * separate so Three can still sort panes and transmission correctly. */
-function batchOpaqueMeshes(root: THREE.Object3D) {
+function batchOpaqueMeshes(root: THREE.Object3D, floors?: {elevationMm:number;heightMm:number}[]) {
   root.updateMatrixWorld(true)
   const inverse = root.matrixWorld.clone().invert()
   const groups = new Map<string, THREE.Mesh[]>()
+  const center = floors && new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3())
+  const roof = floors && Math.max(...floors.map(f=>(f.elevationMm+f.heightMm)/1000))
+  const stages = new Map<string,number>()
   root.traverse(object => {
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh || 'isSkinnedMesh' in mesh || 'isInstancedMesh' in mesh || mesh.children.length || !mesh.visible ||
@@ -88,11 +92,25 @@ function batchOpaqueMeshes(root: THREE.Object3D) {
     if (geometry.drawRange.start !== 0 || geometry.drawRange.count !== Infinity) return
     const layout = Object.entries(geometry.attributes).map(([name, attr]) =>
       `${name}:${attr.itemSize}:${attr.normalized}`).sort().join('|')
-    const key = `${material.uuid}:${mesh.castShadow}:${mesh.receiveShadow}:${mesh.renderOrder}:${mesh.layers.mask}:${layout}`
+    // Pieces can share a draw call when their inspection transforms match.
+    let layer = ''
+    if (floors && center && roof !== undefined) {
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      const p = geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld)
+      let name = String(mesh.userData.material_role ?? '')
+      for (let o: THREE.Object3D|null = mesh; o && o!==root; o=o.parent) name += ' '+o.name
+      const stage = stageFor(name,p.y,roof)
+      const level = floors.filter(f=>p.y>=f.elevationMm/1000-.22).length
+      const dx=p.x-center.x,dz=p.z-center.z
+      const side=stage!==2?'':Math.abs(dx)>Math.abs(dz)?'x'+Math.sign(dx):'z'+Math.sign(dz)
+      layer = `${stage}:${level}:${side}`
+      stages.set(layer,stage)
+    }
+    const key = `${layer}|${material.uuid}:${mesh.castShadow}:${mesh.receiveShadow}:${mesh.renderOrder}:${mesh.layers.mask}:${layout}`
     const group = groups.get(key) ?? []
     group.push(mesh); groups.set(key, group)
   })
-  for (const meshes of groups.values()) {
+  for (const [groupKey, meshes] of groups) {
     if (meshes.length < 2) continue
     const indexed = meshes.every(mesh => mesh.geometry.index)
     const parts = meshes.map(mesh => {
@@ -105,6 +123,7 @@ function batchOpaqueMeshes(root: THREE.Object3D) {
     if (!geometry) continue
     const first = meshes[0], batch = new THREE.Mesh(geometry, first.material)
     batch.name = `VillaBatch_${first.material instanceof THREE.Material ? first.material.name : groups.size}`
+    if (floors) batch.userData.inspectionStage=stages.get(groupKey.split("|")[0])
     batch.castShadow = first.castShadow; batch.receiveShadow = first.receiveShadow
     batch.renderOrder = first.renderOrder; batch.layers.mask = first.layers.mask
     meshes.forEach(mesh => mesh.removeFromParent())

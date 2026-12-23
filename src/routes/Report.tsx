@@ -27,21 +27,11 @@ import { geometryCostKey } from '@/lib/cost/quantities.ts'
 import { ZONE_LABEL } from '@/lib/model/canonical.ts'
 import { cx } from '@/lib/cx.ts'
 import type { ReportImage } from '@/lib/report/buildPdf.ts'
+import { shareOrSaveBlob } from '@/lib/export/fileSaver.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '') || 'project'
-
-function triggerDownload(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 4000)
-}
 
 export function Report({ sourceResult, sourceBrief, visualisations = [] }: { sourceResult?: Result; sourceBrief?: Brief; visualisations?: ReportImage[] } = {}) {
   useLanguage(s => s.language);
@@ -160,7 +150,7 @@ export function Report({ sourceResult, sourceBrief, visualisations = [] }: { sou
       const blob = format === 'xlsx'
         ? await (await import('@/lib/cost/exportExcel.ts')).buildBoqExcel(cost, brief.project.name)
         : await (await import('@/lib/report/specSheet.ts')).buildSpecSheetPdf({ projectName: brief.project.name, schedule: specificationSchedule(brief, cost), cost })
-      triggerDownload(blob, `formstead-${slug(brief.project.name)}-${format === 'xlsx' ? 'boq.xlsx' : 'specifications.pdf'}`)
+      await shareOrSaveBlob(blob, `formstead-${slug(brief.project.name)}-${format === 'xlsx' ? 'boq.xlsx' : 'specifications.pdf'}`)
     } catch (e) { setError(e instanceof Error ? e.message : 'The export could not be prepared.') }
     finally { setBusy(null) }
   }
@@ -202,7 +192,7 @@ export function Report({ sourceResult, sourceBrief, visualisations = [] }: { sou
         massingImages,
         conceptImages: await Promise.all(conceptImages.map(imageBytes)),
       })
-      triggerDownload(blob, `formstead-${slug(model.brief.project.name)}-report.pdf`)
+      await shareOrSaveBlob(blob, `formstead-${slug(model.brief.project.name)}-report.pdf`)
     } catch (e) {
       setError(String((e as Error).message || e))
     } finally {

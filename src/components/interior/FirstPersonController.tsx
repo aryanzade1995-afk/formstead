@@ -7,7 +7,7 @@ import { Matrix4, Quaternion, Vector3, type Group, type Object3D, type Perspecti
 import type { HouseWalkingSimulation } from '@/lib/walkthrough/navigation.ts'
 import { DEFAULT_LOOK_SPEED, walkthroughLook } from '@/lib/walkthrough/look.ts'
 
-export type WalkingControls = { enter: () => void; enterDrag: () => void; exit: () => void;
+export type WalkingControls = { edit: () => void; enter: () => void; enterDrag: () => void; exit: () => void;
   move: (direction: 'forward' | 'back' | 'left' | 'right', pressed: boolean) => void; interact: () => void; curtain:()=>void }
 export type WalkingHud = { room: string; roomId?: string; floor: number; door: { id: string; open: boolean; blocked?: boolean } | null; blocked: string | null;
   feet: [number, number, number]; grounded: boolean; look: [number, number]; curtain?:CurtainTarget|null }
@@ -16,14 +16,14 @@ type Orbit = { enabled: boolean; target: Vector3; update: () => void }
 /** One R3F camera and one Rapier world. The orbit viewer and its loaded geometry
  * survive mode changes. Only active walking drives continuous frames.
  */
-export function FirstPersonController({ simulation, model, curtains, onControls, onActive, onHud, onError, lookSpeed = DEFAULT_LOOK_SPEED }: {
-  curtains?:CurtainMotion;
+export function FirstPersonController({ simulation, model, curtains, onControls, onActive, onHud, onError, onEditing, eyeHeight = 1.5, lookSpeed = DEFAULT_LOOK_SPEED }: {
+  curtains?:CurtainMotion; onEditing: (editing:boolean)=>void; eyeHeight?: number;
   simulation: HouseWalkingSimulation; model: Group; onControls: (controls: WalkingControls | null) => void;
   onActive: (active: boolean, mode?: 'locked' | 'drag') => void; onHud: (hud: WalkingHud) => void; onError: (message: string) => void; lookSpeed?: number
 }) {
   const { camera, gl, invalidate, get } = useThree(), keys = useRef(new Set<string>())
   const active = useRef(false), yaw = useRef(simulation.spawn.yaw), pitch = useRef(0), clock = useRef(0), callbacks = useRef({ onActive, onHud, onError })
-  const inputMode = useRef<'locked' | 'drag' | null>(null), dragging = useRef(false)
+  const inputMode = useRef<'locked' | 'drag' | 'edit' | null>(null), dragging = useRef(false)
   const speed = useRef(lookSpeed), buttonKeys = useRef(new Set<string>())
   useLayoutEffect(() => { speed.current = lookSpeed }, [lookSpeed])
   useLayoutEffect(() => { callbacks.current = { onActive, onHud, onError } }, [onActive, onHud, onError])
@@ -68,7 +68,7 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
       requestEpoch++
       if (!active.current) return
       active.current = false; keys.current.clear(); buttonKeys.current.clear(); simulation.pause(); canvas.style.cursor = previousCursor
-      inputMode.current = null; dragging.current = false
+      onEditing(false); inputMode.current = null; dragging.current = false
       const orbit = get().controls as unknown as Orbit | null, previous = saved.current
       if (previous) { camera.position.copy(previous.position); camera.quaternion.copy(previous.quaternion); perspective.near = previous.near; perspective.far = previous.far; perspective.fov = previous.fov; perspective.updateProjectionMatrix(); if (previous.target && orbit) orbit.target.copy(previous.target) }
       if (orbit) { orbit.enabled = true; orbit.update() }
@@ -78,8 +78,8 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
       const orbit = get().controls as unknown as Orbit | null
       if (!saved.current) saved.current = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), near: perspective.near, far: perspective.far, fov: perspective.fov, target: orbit?.target.clone() }
       if (orbit) orbit.enabled = false
-      if (!active.current) previousCursor = canvas.style.cursor
-      active.current = true; inputMode.current = mode; keys.current.clear(); buttonKeys.current.clear(); simulation.pause(); canvas.style.cursor = 'none'
+      if (!active.current) { previousCursor = canvas.style.cursor; keys.current.clear(); buttonKeys.current.clear(); simulation.pause() }
+      onEditing(false); active.current = true; inputMode.current = mode; canvas.style.cursor = 'none'
       perspective.near = .025; perspective.far = 160; perspective.fov = 72; perspective.updateProjectionMatrix()
       camera.position.set(simulation.eye.x, simulation.eye.y, simulation.eye.z); camera.rotation.order = 'YXZ'; camera.rotation.set(pitch.current, yaw.current, 0)
       callbacks.current.onActive(true, mode); invalidate()
@@ -98,14 +98,29 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
     }
     const exit = () => { release(); if (doc.pointerLockElement === canvas) doc.exitPointerLock() }
     const enterDrag = () => { canvas.focus({ preventScroll: true }); start('drag') }
-    const mouse = (event: MouseEvent) => { if (!active.current || inputMode.current === 'drag' && !dragging.current) return;
+    const edit = () => {
+      if (!active.current) return
+      inputMode.current = 'edit'
+      dragging.current = false
+      canvas.style.cursor = 'grab'
+      if (doc.pointerLockElement === canvas) doc.exitPointerLock()
+      onEditing(true)
+    }
+    const mouse = (event: MouseEvent) => { if (!active.current || inputMode.current !== 'locked' && !dragging.current) return;
       [yaw.current, pitch.current] = walkthroughLook(yaw.current, pitch.current, event.movementX, event.movementY, speed.current); invalidate() }
-    const mouseDown = (event: MouseEvent) => { if (active.current && inputMode.current === 'drag' && event.button === 0) dragging.current = true }
+    const mouseDown = (event: MouseEvent) => { if (active.current && inputMode.current !== 'locked' && event.button === 0) dragging.current = true }
     const mouseUp = () => { dragging.current = false }
     const keyDown = (event: KeyboardEvent) => {
       if (!active.current || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.code === 'Escape') { event.preventDefault(); exit(); return }
-      if (event.target instanceof HTMLElement && /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return
+      if (event.target instanceof HTMLElement && /INPUT|SELECT|TEXTAREA/.test(event.target.tagName) && !['KeyF','KeyW','KeyA','KeyS','KeyD'].includes(event.code)) return
+      if (event.code === 'KeyF') {
+        event.preventDefault()
+        if (event.repeat) return
+        if (inputMode.current === 'edit') enter()
+        else edit()
+        return
+      }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE','KeyC'].includes(event.code)) event.preventDefault()
       if (event.code === 'KeyE' && !event.repeat) interact()
       if (event.code === 'KeyC' && !event.repeat) curtain()
@@ -125,7 +140,7 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
       const code = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD' }[direction]
       if (pressed && active.current) buttonKeys.current.add(code); else buttonKeys.current.delete(code)
     }
-    onControls({ enter, enterDrag, exit, move, interact,curtain })
+    onControls({ edit, enter, enterDrag, exit, move, interact,curtain })
     return () => {
       onControls(null); doc.removeEventListener('pointerlockchange', lockChange); doc.removeEventListener('pointerlockerror', lockError)
       doc.removeEventListener('mousemove', mouse); doc.removeEventListener('keydown', keyDown); doc.removeEventListener('keyup', keyUp)
@@ -133,13 +148,13 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
       view.removeEventListener('blur', blur); doc.removeEventListener('visibilitychange', visibility)
       if (doc.pointerLockElement === canvas) doc.exitPointerLock(); release()
     }
-  }, [camera, gl, get, invalidate, simulation, curtains, onControls])
+  }, [camera, gl, get, invalidate, simulation, curtains, onControls, onEditing])
   useFrame((_, elapsed) => {
     if (!active.current) return
     const k = { has: (code: string) => keys.current.has(code) || buttonKeys.current.has(code) }
     simulation.advance({ forward: Number(k.has('KeyW')) - Number(k.has('KeyS')), right: Number(k.has('KeyD')) - Number(k.has('KeyA')), yaw: yaw.current }, elapsed)
     const eye = simulation.eye
-    camera.position.set(eye.x, eye.y, eye.z); camera.rotation.set(pitch.current, yaw.current, 0, 'YXZ')
+    camera.position.set(eye.x, eye.y + eyeHeight - 1.5, eye.z); camera.rotation.set(pitch.current, yaw.current, 0, 'YXZ')
     syncDoors()
     clock.current += elapsed
     if (clock.current >= .2) {

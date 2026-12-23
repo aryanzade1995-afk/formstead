@@ -38,7 +38,13 @@ def configure_render(options, seed):
         engine = "CYCLES"
         if config.get("quality") == "preview":
             samples = min(samples, 12)
-    scene.render.engine = "BLENDER_EEVEE_NEXT" if engine == "EEVEE" else "CYCLES"
+    if engine == "EEVEE":
+        try:
+            scene.render.engine = "BLENDER_EEVEE"
+        except TypeError:
+            scene.render.engine = "BLENDER_EEVEE_NEXT"
+    else:
+        scene.render.engine = "CYCLES"
     scene.render.resolution_x, scene.render.resolution_y = config["resolution"]
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
@@ -57,6 +63,8 @@ def configure_render(options, seed):
     scene.cycles.transparent_max_bounces = 8
     scene.cycles.seed = seed & 0x7fffffff
     device = cycles_device(scene) if engine == 'CYCLES' else 'EEVEE'
+    if device == 'CPU' and os.environ.get("VILLA_REQUIRE_CYCLES_GPU") == "1":
+        raise RuntimeError("The Blender process could not access a Cycles GPU.")
     if hasattr(scene, "eevee"):
         scene.eevee.taa_render_samples = samples
         scene.eevee.use_raytracing = os.environ.get('VILLA_DISABLE_EEVEE_RAYTRACING') != '1'

@@ -1,5 +1,6 @@
 import { translate as translateUi, useLanguage } from '@/lib/i18n/index.ts'
 import { DotLottieWorkerReact, setWasmUrl } from '@lottiefiles/dotlottie-react'
+import { Capacitor } from '@capacitor/core'
 
 // a worker cannot resolve root-relative URLs
 const absolute = (path: string) => new URL(path, window.location.origin).href
@@ -11,9 +12,11 @@ export function GenerationOverlay({ label, value = 0, compact = false }: { label
   useLanguage(s => s.language);
 
   return <div role="progressbar" aria-label={translateUi(label)} aria-busy="true" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}
-    className={compact ? "fixed bottom-4 right-4 z-50 flex w-[min(calc(100vw-2rem),25rem)] items-center gap-3 border border-line bg-bg p-3 shadow-lg" : "fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-bg px-6"}>
+    className={compact ? "fixed bottom-[calc(var(--workspace-tabs-height,0px)+0.75rem)] right-4 z-40 flex w-[min(calc(100vw-2rem),25rem)] items-center gap-3 border border-line bg-bg p-3 shadow-lg md:bottom-4" : "fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-bg px-6"}>
     <div className={`aspect-square shrink-0 border border-line bg-white ${compact ? "w-14" : "w-[min(70vw,420px)]"}`}>
-      <DotLottieWorkerReact src={absolute('/animations/building.lottie')} loop autoplay style={{ width: '100%', height: '100%' }} />
+      {Capacitor.isNativePlatform()
+        ? <div className="grid h-full place-items-center"><span aria-hidden="true" className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-ink motion-reduce:animate-none" /></div>
+        : <DotLottieWorkerReact src={absolute('/animations/building.lottie')} loop autoplay style={{ width: '100%', height: '100%' }} />}
     </div>
     <div className={compact ? "min-w-0 flex-1" : "w-[min(80vw,420px)]"}>
       <div className="flex items-baseline justify-between">

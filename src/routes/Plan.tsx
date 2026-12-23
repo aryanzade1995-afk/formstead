@@ -105,9 +105,9 @@ export function Plan() {
               id: 'svg',
               label: 'Vector Plan',
               ext: 'SVG',
-              onExport: () => {
+              onExport: async () => {
                 const svg = document.querySelector('.drawing-viewport svg') as SVGSVGElement | null
-                if (svg) downloadSvg(svg, `plan_${design.dna.seed}`, { background: '#ffffff' })
+                if (svg) await downloadSvg(svg, `plan_${design.dna.seed}`, { background: '#ffffff' })
               },
             },
             {

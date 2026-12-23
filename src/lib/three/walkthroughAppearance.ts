@@ -28,11 +28,26 @@ export function adoptBlenderWalkthroughAppearance(model: THREE.Group, exported: 
       let group = roomGroups.get(roomId)
       if (!group) { group = new THREE.Group(); group.userData.roomId = roomId; group.userData.source = 'blender-glb';
         if (exported.furniture && exported.bindings) group.userData.appearanceSignature = walkthroughRoomAppearanceSignature({ furniture: exported.furniture, skins: exported.skins ?? [], bindings: exported.bindings,models:exported.models }, roomId)
-        if (exported.furniture?.some(p => p.roomId === roomId && (isSwitchboard(p) || /(?:^|[-:])plant(?:[-:]|$)/i.test(p.sourceIds.join(' '))))) group.userData.appearanceSignature += ':legacy-detail-refresh'
         root.add(group); roomGroups.set(roomId, group) }
       group.attach(mesh)
     }
     furnishing.removeFromParent()
+  }
+  // Preserve imported models when a switch can be upgraded independently.
+  // A combined mesh (e.g. switch + heater) still needs a room rebuild.
+  if (exported.furniture && exported.bindings) for (const [id, group] of roomGroups) {
+    const parts = exported.furniture.filter(p => p.roomId === id)
+    const switches = parts.filter(isSwitchboard)
+    const targets = switches.map(p => group.children.find(o =>
+      o.userData.partIds?.length === 1 && o.userData.partIds[0] === p.id))
+    if (targets.some(o => !o) || indoorPlantGroups(parts).length) {
+      group.userData.appearanceSignature += ':legacy-detail-refresh'
+      continue
+    }
+    for (const [i, part] of switches.entries()) {
+      targets[i]!.visible = false
+      group.add(detailedSwitchboard(part, exported.bindings[part.binding]))
+    }
   }
   // Already-selected materials must not be flattened/replaced on first load.
   model.traverse(o => { const look = exported.bindings?.[o.userData.materialBinding]; if (look) o.userData.resolvedLook = JSON.stringify(look) })

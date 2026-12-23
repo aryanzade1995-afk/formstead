@@ -91,7 +91,7 @@ export function ExportDropdown({
         onClick={() => setOpen((prev) => !prev)}
         disabled={!!activeItem}
         className={cx(
-          'flex items-center gap-1.5 border border-line bg-bg font-mono uppercase tracking-[0.08em] transition-colors',
+          'flex min-h-11 items-center gap-1.5 border border-line bg-bg font-mono uppercase tracking-[0.08em] transition-colors md:min-h-0',
           'hover:border-accent hover:text-accent focus:outline-hidden focus:border-accent disabled:opacity-50',
           isSmall ? 'px-2 py-1 text-[10px]' : 'px-3 py-1.5 text-xs',
           floating && 'rounded bg-bg-raised/95 backdrop-blur-xs'
@@ -124,7 +124,7 @@ export function ExportDropdown({
                 role="menuitem"
                 disabled={!!activeItem}
                 onClick={() => void handleSelect(item)}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-bg-inset hover:text-accent disabled:opacity-50"
+                className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-bg-inset hover:text-accent disabled:opacity-50 md:min-h-0"
               >
                 <span className="flex items-center gap-2 truncate">
                   {isBusy ? (

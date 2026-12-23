@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Mic,
@@ -66,7 +66,7 @@ const SPEECH_LANG: Record<string, string> = {
 const SILENT_WAV_DATA_URL =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAACAgICA'
 
-export function VoiceCopilotWidget() {
+export function VoiceCopilotWidget({ launchRef }: { launchRef: Ref<HTMLButtonElement> }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -702,7 +702,8 @@ export function VoiceCopilotWidget() {
     <div
       className={cx(
         'fixed right-4 z-40 pointer-events-none flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]',
-        hasBriefRail ? 'top-[124px] sm:top-[132px]' : 'top-[72px] sm:top-[76px]',
+        hasBriefRail ? 'md:top-[132px]' : 'md:top-[76px]',
+        open ? 'max-md:bottom-[calc(var(--workspace-tabs-height)+0.75rem)] max-md:max-h-[75dvh] max-md:overflow-y-auto' : 'max-md:hidden',
       )}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
@@ -1063,6 +1064,7 @@ export function VoiceCopilotWidget() {
         </section>
       ) : (
         <button
+          ref={launchRef}
           type="button"
           onClick={openAssistant}
           aria-label={`Talk with ${character.name}, ${character.title}`}

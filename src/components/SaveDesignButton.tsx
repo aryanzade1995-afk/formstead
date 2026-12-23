@@ -56,19 +56,19 @@ export function SaveDesignButton() {
 
   return (
     <div ref={ref} className="relative flex items-stretch">
-      <button type="button" onClick={() => save()} disabled={!hasDesign} title={translateUi(!hasDesign ? 'Choose a direction first' : (sub ?? 'Save this design on this device'))}
-        className={cx('flex items-center gap-1.5 border border-r-0 px-3 py-1.5 font-mono text-[0.7rem] uppercase tracking-[0.12em] transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+      <button type="button" onClick={() => save()} disabled={!hasDesign} aria-label={translateUi(label)} title={translateUi(!hasDesign ? 'Choose a direction first' : (sub ?? 'Save this design on this device'))}
+        className={cx('flex min-h-11 items-center gap-1.5 border border-r-0 px-2 py-1.5 font-mono text-[0.7rem] uppercase tracking-[0.08em] transition-colors disabled:cursor-not-allowed disabled:opacity-40 md:min-h-0 md:px-3 md:tracking-[0.12em]',
           state === 'error' ? 'border-bad/60 text-bad' : state === 'saved' ? 'border-ok/60 text-ok' : 'border-line-strong text-ink-dim hover:border-ink-dim hover:text-ink')}>
         {state === 'saving' ? <Loader2 size={12} className="animate-spin" /> : state === 'saved' ? <Check size={12} /> : <Save size={12} />}
-        {translateUi(label)}
+        {label === 'Save design' ? <><span className="md:hidden">{translateUi('Save')}</span><span className="hidden md:inline">{translateUi(label)}</span></> : translateUi(label)}
       </button>
       <button type="button" aria-label={translateUi("Project options")} aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className={cx('flex items-center border px-1.5 text-ink-dim hover:text-ink', state === 'saved' ? 'border-ok/60' : 'border-line-strong')}>
+        className={cx('flex min-w-9 items-center justify-center border px-1.5 text-ink-dim hover:text-ink md:min-w-0', state === 'saved' ? 'border-ok/60' : 'border-line-strong')}>
         <ChevronDown size={13} className={cx('transition-transform', open && 'rotate-180')} />
       </button>
 
       {open && (
-        <div role="dialog" aria-label={translateUi("Project")} className="absolute right-0 top-full z-30 mt-2 w-80 border border-line bg-bg-raised p-4 text-sm shadow-xl">
+        <div role="dialog" aria-label={translateUi("Project")} className="fixed inset-x-4 top-16 z-30 mt-2 overflow-y-auto border border-line bg-bg-raised p-4 text-sm shadow-xl max-md:max-h-[70dvh] md:absolute md:inset-x-auto md:right-0 md:top-full md:w-80">
           <label className="block text-xs text-ink-dim">{translateUi("Project name")}<input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(name) }} onBlur={() => { if (current && name.trim() && name.trim() !== current.name) act.rename(current.id, name); setDraft(null) }}
               placeholder={translateUi("Untitled villa")} className="mt-1 w-full border border-line-strong bg-bg-inset px-2 py-1.5 text-ink outline-none focus:border-accent" />
           </label>

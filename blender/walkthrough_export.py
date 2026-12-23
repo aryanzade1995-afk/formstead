@@ -281,17 +281,33 @@ def add_interior_models(instances, parent):
     catalog={a['id']:a for a in json.loads(catalog_path.read_text())['assets']}
     public=Path(__file__).resolve().parents[1]/'public'
     replaced=set()
+    # Each static product keeps a unique node hierarchy and room identity.
+    # Reuse geometry only when the complete rendered finish also matches.
+    templates = {}
     for instance in instances:
         asset=catalog.get(instance['assetId'])
         if not asset or instance.get('assetRevision')!=asset['sha256']:raise ValueError('Interior model revision is unavailable')
         if not all(math.isfinite(v) for key in ['position','scale','size'] for v in instance[key]) or any(s<=0 or s>100 for s in instance['scale']) or not math.isfinite(instance['rotation']):raise ValueError('Invalid model transform')
         path=(public/asset['url'].lstrip('/')).resolve()
         if not path.is_relative_to(public.resolve()) or not path.is_file():raise ValueError('Interior model missing')
-        before=set(bpy.context.scene.objects);bpy.ops.import_scene.gltf(filepath=str(path))
-        imported=set(bpy.context.scene.objects)-before
         placement=bpy.data.objects.new(instance['id'],None);bpy.context.scene.collection.objects.link(placement);placement.parent=parent
         placement['instanceId']=instance['id'];placement['sourcePlanId']=parent['sourcePlanId'];placement['roomId']=instance['roomId']
         placement.location=world_to_blender(instance['position']);placement.rotation_euler.z=instance['rotation'];sx,sy,sz=instance['scale'];placement.scale=(sx,sz,sy)
+        key = json.dumps([instance.get(field) for field in
+                          ('assetId','assetRevision','color','hardwareColor','materialColors','finish')], sort_keys=True)
+        if key in templates:
+            clones = {original: original.copy() for original in templates[key]}
+            for original, clone in clones.items():
+                bpy.context.scene.collection.objects.link(clone)
+                clone.parent = clones.get(original.parent, placement)
+                clone['roomId'] = instance['roomId']
+            replaced.update(instance['replaces'])
+            continue
+        before=set(bpy.context.scene.objects)
+        bpy.ops.import_scene.gltf(filepath=str(path))
+        imported=set(bpy.context.scene.objects)-before
+        if all(o.type in {'EMPTY', 'MESH'} and not o.animation_data and not o.modifiers for o in imported):
+            templates[key] = imported
         for obj in imported:
             if obj.parent not in imported:
                 world=obj.matrix_world.copy();obj.parent=placement;obj.matrix_basis=world

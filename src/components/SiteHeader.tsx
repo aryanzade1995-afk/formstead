@@ -6,6 +6,7 @@ import { AccountMenu } from './AccountMenu.tsx'
 import { SaveDesignButton } from './SaveDesignButton.tsx'
 import { LanguageSelector } from './LanguageSelector.tsx'
 import { useAuth } from '@/state/auth.ts'
+import { Capacitor } from '@capacitor/core'
 
 
 const NAV = [
@@ -52,8 +53,8 @@ export function SiteHeader({ variant }: { variant: 'marketing' | 'workspace' }) 
 
   return (
     <header className="relative z-20 border-b border-line">
-      <div className="mx-auto flex min-h-16 max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2 md:px-10">
-        <Link to="/" className="flex items-baseline gap-3">
+      <div className="mx-auto flex min-h-16 max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:gap-x-4 md:px-10">
+        <Link to={Capacitor.isNativePlatform() ? '/start' : '/'} className="flex min-h-11 items-center gap-3">
           <span className="font-display text-2xl leading-none text-accent">{translateUi("Formstead")}</span>
           {variant === 'workspace' && (
             <span className="label hidden md:inline">{translateUi("Residential Concept Engineering")}</span>
@@ -82,7 +83,7 @@ export function SiteHeader({ variant }: { variant: 'marketing' | 'workspace' }) 
           </div>
         )}
 
-        <div className="ml-auto flex flex-wrap items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-2 md:gap-3">
           <LanguageSelector />
           {variant === 'marketing' ? (
             user ? (

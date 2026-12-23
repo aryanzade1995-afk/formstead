@@ -2,7 +2,7 @@
  * Enhanced 2D SVG & High-DPI rasterization export helpers.
  * Injects explicit backgrounds and required XML namespaces to avoid transparent or black renders in third-party viewers.
  */
-import { saveBlob } from './fileSaver.ts'
+import { shareOrSaveBlob } from './fileSaver.ts'
 
 export interface SvgExportOptions {
   background?: string
@@ -67,10 +67,10 @@ export function serializeSvg(svg: SVGSVGElement, options: SvgExportOptions = {})
   return new XMLSerializer().serializeToString(prepared)
 }
 
-export function downloadSvg(svg: SVGSVGElement, filename: string, options: SvgExportOptions = {}): void {
+export async function downloadSvg(svg: SVGSVGElement, filename: string, options: SvgExportOptions = {}): Promise<void> {
   const xml = serializeSvg(svg, options)
   const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' })
-  saveBlob(blob, filename.endsWith('.svg') ? filename : `${filename}.svg`)
+  await shareOrSaveBlob(blob, filename.endsWith('.svg') ? filename : `${filename}.svg`)
 }
 
 export async function downloadSvgAsPng(
@@ -113,11 +113,11 @@ export async function downloadSvgAsPng(
   ctx.fillRect(0, 0, targetW, targetH)
   ctx.drawImage(img, 0, 0, targetW, targetH)
 
-  await new Promise<void>((resolve, reject) => {
+  const png = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) return reject(new Error('Canvas toBlob failed'))
-      saveBlob(blob, filename.endsWith('.png') ? filename : `${filename}.png`)
-      resolve()
+      resolve(blob)
     }, 'image/png')
   })
+  await shareOrSaveBlob(png, filename.endsWith('.png') ? filename : `${filename}.png`)
 }

@@ -42,19 +42,31 @@ export async function runDirectionImageJob(directory, onEvent) {
     progress.seed = request.seed
     await emit({ status: 'generating', phase: 'Rendering the checked villa view', progress: 20, seed: request.seed })
 
+    let manifest
+    const verifyManifest = async () => {
+      const rendered = JSON.parse(await readFile(resolve(stage, `${name}.json`), 'utf8'))
+      if (rendered.planId !== payload.buildingModel.planId || rendered.seed !== request.seed) {
+        throw new Error('Direction identity changed')
+      }
+      const gate = evaluateRealizedVilla(payload, rendered.realizedGeometry, [], 1)
+      if (!gate.accepted) throw new Error(gate.reason)
+      return rendered
+    }
     await runBlender(
       ['--input', input, '--out-dir', stage, '--name', name, '--production-names', '--quality', 'preview', ...directionRenderOptions(request), '--direction-image', '--render'],
       resolve(dir, 'blender.log'),
       undefined,
       Math.max(1, Math.floor(availableParallelism() / 4)),
+      undefined,
+      undefined,
+      undefined,
+      { exteriorVilla: true, onPreview: async () => {
+        manifest = await verifyManifest()
+        await emit({ status: 'rendering', phase: 'Downloading the generated model', progress: 85 })
+      } },
     )
 
-    const manifest = JSON.parse(await readFile(resolve(stage, `${name}.json`), 'utf8'))
-    if (manifest.planId !== payload.buildingModel.planId || manifest.seed !== request.seed) {
-      throw new Error('Direction identity changed')
-    }
-    const gate = evaluateRealizedVilla(payload, manifest.realizedGeometry, [], 1)
-    if (!gate.accepted) throw new Error(gate.reason)
+    manifest ??= await verifyManifest()
 
     const image = {
       seed: request.seed,

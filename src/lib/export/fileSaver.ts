@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+
 /**
  * Safe client-side file saver utilities.
  */
@@ -16,6 +18,32 @@ export function saveBlob(blob: Blob, filename: string): void {
   }, 4000)
 }
 
+export async function shareOrSaveBlob(blob: Blob, filename: string): Promise<void> {
+  if (!Capacitor.isNativePlatform()) {
+    saveBlob(blob, filename)
+    return
+  }
+
+  const [{ Directory, Filesystem }, { Share }] = await Promise.all([
+    import('@capacitor/filesystem'),
+    import('@capacitor/share'),
+  ])
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '')
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+  const safeName = filename.replace(/[\\/]/g, '-')
+  const { uri } = await Filesystem.writeFile({
+    path: `exports/${crypto.randomUUID()}/${safeName}`,
+    data,
+    directory: Directory.Cache,
+    recursive: true,
+  })
+  await Share.share({ title: safeName, files: [uri] })
+}
+
 export function saveDataUrl(dataUrl: string, filename: string): void {
   const a = document.createElement('a')
   a.href = dataUrl
@@ -29,6 +57,12 @@ export function saveDataUrl(dataUrl: string, filename: string): void {
 }
 
 export async function downloadUrl(url: string, filename: string): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Download failed (${response.status})`)
+    await shareOrSaveBlob(await response.blob(), filename)
+    return
+  }
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(`Fetch failed: ${res.statusText}`)

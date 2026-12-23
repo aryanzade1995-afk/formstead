@@ -22,6 +22,7 @@ import { translate as translateUi, useLanguage } from '@/lib/i18n/index.ts'
 import { useStudio } from '@/state/studio.ts'
 import { finishSignature } from '@/lib/cost/finishAssignments.ts'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Maximize, Minimize } from 'lucide-react'
 import {useProgress} from '@react-three/drei'
 import type { Design } from '@/lib/engine/types.ts'
 import { createBuildingModel } from '@/lib/engine/buildingModel.ts'
@@ -33,6 +34,10 @@ import {FacadeDesignControls} from './FacadeDesignControls.tsx'
 import {FacadeDesignLayer} from './FacadeDesignLayer.tsx'
 import { useBlender, directionRenderKey } from '@/state/blender.ts'
 import { RenderProgress } from './RenderProgress.tsx'
+import { defaultSite, siteLight } from '@/lib/three/sitePreview.ts'
+import { SitePreviewTools } from './SitePreviewTools.tsx'
+import { useStore } from 'zustand'
+import { InspectParts, InspectionTools, initialInspection, createInspection } from './VillaInspection.tsx'
 import { VillaSceneCanvas, AcceptedVillaModel } from './VillaSceneCanvas.tsx'
 import { useSolarVillaEditor } from './solar/useSolarVillaEditor.ts'
 import { SolarVillaControls } from './solar/SolarVillaControls.tsx'
@@ -42,6 +47,7 @@ import { useSolarArtifacts, solarArtifactKey, isCurrentSolarArtifact } from '@/s
 import { ExportDropdown } from '@/components/export/ExportDropdown.tsx'
 import { villaCadExportItems, VILLA_CAD_HELP } from '@/components/export/villaCadExports.ts'
 import { captureCanvasPng } from '@/lib/export/index.ts'
+import { downloadUrl } from '@/lib/export/fileSaver.ts'
 import {RAYTRACE_SAMPLES,type RaytraceQuality,type RaytraceStatus} from '@/lib/three/raytraceScene.ts'
 import {gpuLabel} from '@/lib/walkthrough/quality.ts'
 import { MASSING_TARGET_FPS } from '@/lib/three/raytracePerformance.ts'
@@ -54,8 +60,27 @@ function SiteLoading(){const {active,progress}=useProgress();return <div role="s
 export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: { plan: Design; autoGenerate?: boolean; selectedSeed?: number }) {
   useLanguage(s => s.language);
   const villaContainerRef = useRef<HTMLDivElement>(null)
-  const [contextMode,setContextMode]=useState(false),[siteReady,setSiteReady]=useState(false),[golden,setGolden]=useState(true)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [settledModel, setSettledModel] = useState<string>()
+  useEffect(() => {
+    if (!fullscreen) return
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = overflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [fullscreen])
+  const [contextMode,setContextMode]=useState(false),[siteReady,setSiteReady]=useState(false)
+  const [sitePreview,setSitePreview] = useState(defaultSite)
+  const light = siteLight(sitePreview)
+  const golden = light.dusk
   const [traffic,setTraffic]=useState(false)
+  const liveLighting = traffic || sitePreview.weather === 'Rain'
   const [liveMetrics,setLiveMetrics]=useState<MassingMetrics|null>(null)
   const [photoAngle, setPhotoAngle] = useState<"hero" | "front" | "aerial">("hero")
   const [rayQuality,setRayQuality]=useState<RaytraceQuality>('balanced'),[rayStatus,setRayStatus]=useState<RaytraceStatus|null>(null)
@@ -64,7 +89,7 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
   const photoReady=useCallback((part:'surfaces'|'rooms')=>{setPhotoLoaded(value=>value[part]?value:{...value,[part]:true});setPhotoRevision(value=>value+1)},[])
   const surfacesReady=useCallback(()=>photoReady('surfaces'),[photoReady]),roomsReady=useCallback(()=>photoReady('rooms'),[photoReady])
   const assetsLoading=useProgress(s=>s.active)
-  const refineLight=contextMode&&siteReady&&photoLoaded.surfaces&&photoLoaded.rooms&&!assetsLoading&&!traffic
+  const refineLight=contextMode&&siteReady&&photoLoaded.surfaces&&photoLoaded.rooms&&!assetsLoading&&!liveLighting
   const siteLoaded=useCallback(()=>setSiteReady(true),[])
 
   const brief = useStudio(s => s.result?.design === plan ? s.brief : plan.model.brief)
@@ -97,6 +122,15 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
   const referenceDocument = useReference(s=>s.document)
   const referenceFacade = useMemo(()=>{const d=referenceDocument;if(!d?.enabled||d.sourcePlanId!==building.planId||!d.accepted||(d.accepted.settings.mode!=='preserve-plan'&&d.accepted.settings.operation!=='style-transfer'))return null;try{const geometry=reconstructFacade(building,d.accepted.spec,d.accepted.settings);return geometry.status==='rejected'?null:{geometry,operation:d.accepted.settings.operation}}catch{return null}},[referenceDocument,building])
   const pipelines = useProjectPipelines(finishedPlan, building, brief)
+  const [inspection] = useState(createInspection)
+  const inspecting = useStore(inspection,s=>s.mode!=='whole')
+  const [warmModel,setWarmModel] = useState<string>()
+  useEffect(()=>{
+    if(!settledModel || contextMode) return
+    const timer=window.setTimeout(()=>setWarmModel(settledModel),450)
+    return ()=>window.clearTimeout(timer)
+  },[settledModel,contextMode])
+  const inspectionRoot = useRef<Group>(null)
   const liveExport = useRef<Group>(null)
   const [waterPipes, setWaterPipes] = useState(false), [drainPipes, setDrainPipes] = useState(false), [pipeXray, setPipeXray] = useState(false)
   const [rainVisibility, setRainVisibility] = useState<{planId: string; visible: boolean} | null>(null)
@@ -136,8 +170,8 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
   const displayJob = currentJob
   const renderUrl = result?.files.glb
   const sceneRevision = useMemo(() => JSON.stringify([renderUrl,signature,facadeDesign.signature,shade,parkedCar,waterPipes,drainPipes,rainPipes,
-    pipeXray,pipelines?.options,solar.displayConfiguration,solar.draft,photoRevision]), [renderUrl,signature,facadeDesign.signature,shade,parkedCar,
-    waterPipes,drainPipes,rainPipes,pipeXray,pipelines?.options,solar.displayConfiguration,solar.draft,photoRevision])
+    pipeXray,pipelines?.options,solar.displayConfiguration,solar.draft,photoRevision,sitePreview]), [renderUrl,signature,facadeDesign.signature,shade,parkedCar,
+    waterPipes,drainPipes,rainPipes,pipeXray,pipelines?.options,solar.displayConfiguration,solar.draft,photoRevision,sitePreview])
   useEffect(() => { void resume() }, [resume])
   useEffect(() => { void resumeSolar() }, [resumeSolar])
   useEffect(() => {
@@ -152,36 +186,17 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
     attemptedRoofUpgrade.current = result.files.glb
     void generate(finishedPlan, result.seed, result.quality, true)
   }, [autoGenerate, result, coastalRoofOutdated, busy, sourcePlanId, id, error, generate, finishedPlan])
-  return <section className="mt-5 border border-line p-4 md:p-6">
+  return <section className="mt-4 min-w-0 border-y border-line py-4 md:mt-5 md:border md:p-6">
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div><h2 className="font-display text-xl">{translateUi("Blender architectural design")}</h2></div>
     </div>
-    <FacadeDesignControls modern={brief.style.character==='modern-box'} value={facadeSettings} model={savedFacade} onChange={changeFacade} onRender={()=>void generate(finishedPlan,result?.seed??selectedSeed??plan.dna.seed,quality,true,result?.jobId)} busy={busy || !!activePreview} rendered={matchingFacade}/>
-    {activePreview && <section className="mt-3 space-y-2 border border-line bg-bg-raised p-4 text-sm" aria-label="Roof change preview">
-      <h3 className="font-display text-lg">{isModernStyle(activePreview.facadeStyle) ? MODERN_DESIGNS[activePreview.facadeStyle].name : 'Automatic façade mix'} preview</h3>
-      <p className="text-ink-dim">Plan · {building.floors.length} floor layouts used. 3D · {savedFacade.parts.filter(p=>p.zoneId.startsWith('roof:')).length} → {facadeDesign.parts.filter(p=>p.zoneId.startsWith('roof:')).length} added roof details.</p>
-      <p className="text-ink-dim">Utilities use the source roof model. Review rooftop solar and rain collection for the proposed detail. The concept BOQ prices the source roof footprint.</p>
-      <p className="text-xs text-ink-dim">{facadeDesign.notes[0]}</p>
-      <div className="flex gap-2">
-        <button type="button" className="border border-line-strong px-3 py-2" onClick={() => {
-          setFacadeUndo({plan,before:facadeSettings,after:activePreview})
-          setFacadeDesign(activePreview)
-          setFacadePreview(null)
-        }}>Apply exterior change</button>
-        <button type="button" className="border border-line px-3 py-2" onClick={() => setFacadePreview(null)}>Discard preview</button>
-      </div>
-    </section>}
-    {validUndo && !activePreview && <button type="button" className="mt-2 border border-line px-3 py-2 text-xs" onClick={() => {
-      setFacadeDesign(validUndo.before)
-      setFacadeUndo(null)
-    }}>Undo exterior change</button>}
     {previewBusy && <RenderProgress progress={preview!.progress} label={preview!.phase} />}
     {previewBusy && !preview!.phase.includes('Set BLENDER_BIN') && <p role="status" className="mt-4 text-sm text-ink-dim">{translateUi("Preparing your selected direction: ")}{translateUi(preview!.phase)}{translateUi(". The same villa will appear here when ready.")}</p>}
     {displayJob && jobBusy && !previewBusy && <RenderProgress progress={displayJob.progress} label={displayJob.phase} />}
     {displayJob && jobBusy && !displayJob.phase.includes('Set BLENDER_BIN') && <p role="status" className="mt-4 text-sm text-ink-dim">{translateUi(displayJob.phase)}{translateUi(displayJob.attempt ? ` · candidate ${displayJob.attempt}` : '')}{translateUi(". Rendering can take a few minutes.")}</p>}
     {jobBusy && !currentJob && !previewBusy && <p role="status" className="mt-4 text-sm text-ink-dim">{translateUi("Another plan is being generated. This plan will start when it finishes.")}</p>}
     {shapeNotice && !shapeNotice.includes('Valid directions are shown') && <p role="status" className="mt-3 text-sm text-ink-dim">{translateUi(shapeNotice)}</p>}
-    {!result && <div className="mt-4 flex aspect-[4/3] items-center justify-center border border-line bg-bg-inset p-8 text-center text-sm text-ink-dim">
+    {!result && <div className="mt-4 flex min-h-44 items-center justify-center border border-line bg-bg-inset p-6 text-center text-sm text-ink-dim md:aspect-[4/3]">
       <div role="status" className="space-y-3">
         {(busy || autoGenerate && !error) && <div aria-hidden="true" className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-line border-t-ink motion-reduce:animate-none" />}
         <p>{translateUi(error && sourcePlanId === id ? 'Your 3D model could not be loaded. Retry below.' : 'Preparing your selected 3D model…')}</p>
@@ -192,43 +207,32 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
       className="mt-3 border border-line px-4 py-2 text-sm">{translateUi('Retry 3D model')}</button>}
     {result && <>
       {(result.geometryRevision !== WALKTHROUGH_ACCESS_REVISION || coastalRoofOutdated) && <div className="mt-4 flex flex-wrap items-center gap-3 border border-line bg-bg-inset p-3"><p className="flex-1 text-xs text-ink-dim">{translateUi(brief.style.character==='coastal-bungalow'?'Update this villa with a tiled coastal hip roof.':'Update terrace walls and floor edges on this same villa.')}</p><button type="button" disabled={busy} onClick={() => void generate(finishedPlan, result.seed, quality, true)} className="min-h-11 border border-line bg-accent px-4 text-xs text-bg disabled:opacity-50">{translateUi(busy ? 'Updating Blender villa…' : 'Update 3D model')}</button></div>}
-      <details className="mt-4 border border-line bg-bg-raised p-4">
-        <summary className="cursor-pointer font-medium">Photo renders</summary>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-xs">View angle
-            <select value={result.files[photoAngle] ? photoAngle : 'hero'} onChange={e => setPhotoAngle(e.target.value as typeof photoAngle)} className="min-h-11 border border-line bg-bg px-3 text-sm">
-              <option value="hero">Three-quarter exterior</option>{result.files.front && <option value="front">Front elevation</option>}{result.files.aerial && <option value="aerial">Aerial</option>}
-            </select>
-          </label>
-          <button type="button" disabled={busy || !!activePreview}
-            className="min-h-11 border border-line-strong px-4 text-sm disabled:opacity-50" onClick={() => void generate(finishedPlan, result.seed, 'final', true, result.jobId)}>
-            {busy ? 'Rendering in the background…' : 'Render high quality'}
-          </button>
-          <a className="py-3 text-xs underline" href="#villa-interactive-view">Keep exploring in 3D</a>
-        </div>
-        <figure className="mt-3">
-          <a href={result.files[photoAngle] ?? result.files.hero} target="_blank" rel="noreferrer"><img src={result.files[photoAngle] ?? result.files.hero} loading="lazy" alt={`Villa · ${result.files[photoAngle] ? photoAngle : "hero"} view`} className="max-h-[65vh] w-full object-contain" /></a>
-          <figcaption className="mt-1 text-xs text-ink-dim">{matchingFacade && result.finishSignature === signature ? (result.quality === 'final' ? 'High-quality render' : 'Preview render') : 'Previously rendered version'}</figcaption>
-        </figure>
-      </details>
       {result.finishSignature !== signature && <p className="mt-3 text-sm text-ink-dim">{translateUi("Updating selected finishes on this same design…")}</p>}
       <p className="mt-4 font-mono text-xs text-ink-dim">{translateUi("Visualisation · Blender · Seed ")}{translateUi(result.seed)} · {translateUi(result.family.replaceAll('_', ' '))} · {translateUi(result.quality === 'final' ? 'Final render' : 'Preview')}</p>
       <div className="mt-3 min-w-0">
-        <div id="villa-interactive-view" ref={villaContainerRef} role="region" aria-label={translateUi('Interactive villa with rooftop solar')} className="house-viewer relative h-[clamp(420px,75vh,900px)] w-full min-w-0 border border-line [&:fullscreen]:h-screen">
-          <div className="absolute left-2 top-2 z-20 flex flex-wrap gap-1"><button type="button" aria-pressed={contextMode} onClick={()=>{setSiteReady(false);setPhotoLoaded({surfaces:false,rooms:false});setRayStatus(null);setLiveMetrics(null);setContextMode(v=>!v)}} className="min-h-11 border border-line bg-bg/95 px-3 text-xs shadow-sm">{contextMode?'Studio view':'Realistic house view'}</button>
-          {contextMode&&<span className="flex min-h-11 items-center gap-2 border border-line bg-bg/95 px-3 text-xs shadow-sm"><span className="h-1.5 w-1.5 rounded-full bg-[#657e72]"/>Interactive <span className="font-mono" data-testid="realistic-motion-fps">{liveMetrics?`${liveMetrics.fps} FPS`:`${MASSING_TARGET_FPS} FPS target`}</span></span>}</div>
+        <div id="villa-interactive-view" ref={villaContainerRef} role="region" aria-label={translateUi('Interactive villa with rooftop solar')} data-expanded={fullscreen || undefined}
+          className={`house-viewer w-full min-w-0 border border-line bg-bg-inset ${fullscreen ? 'inset-0 z-[100] h-dvh' : 'h-[clamp(18rem,50dvh,29rem)] md:h-[clamp(420px,75vh,900px)]'}`}>
+          <button type="button" aria-label={translateUi(fullscreen ? 'Exit fullscreen' : 'Expand view')}
+            aria-expanded={fullscreen} data-exit-villa-view={fullscreen || undefined} onClick={() => setFullscreen(value => !value)}
+            className="absolute bottom-2 right-2 z-30 grid size-11 place-items-center border border-line bg-bg/95 shadow-sm">{fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}</button>
+          <div className="absolute left-2 top-2 z-20 flex flex-wrap gap-1"><button type="button" aria-pressed={contextMode} onClick={()=>{setSiteReady(false);setPhotoLoaded({surfaces:false,rooms:false});setRayStatus(null);setLiveMetrics(null);inspection.setState(initialInspection);setContextMode(v=>!v)}} className="min-h-11 border border-line bg-bg/95 px-3 text-xs shadow-sm">{contextMode?'Studio view':'Realistic house view'}</button>
+          {contextMode&&<span className="hidden min-h-11 md:flex items-center gap-2 border border-line bg-bg/95 px-3 text-xs shadow-sm"><span className="h-1.5 w-1.5 rounded-full bg-[#657e72]"/>Interactive <span className="font-mono" data-testid="realistic-motion-fps">{liveMetrics?`${liveMetrics.fps} FPS`:`${MASSING_TARGET_FPS} FPS target`}</span></span>}</div>
           {contextMode&&!siteReady&&<SiteLoading/>}
+          {!contextMode && settledModel !== result.files.glb && <div role="status" className="pointer-events-none absolute inset-0 z-[5] grid place-items-end bg-bg-inset">
+            <img src={result.files.hero} alt="" className="absolute inset-0 h-full w-full object-contain" />
+            <span className="relative mb-3 mr-16 bg-bg/95 px-3 py-2 text-xs text-ink">{translateUi('Opening interactive villa…')}</span>
+          </div>}
           {contextMode&&<details className="absolute left-2 top-16 z-20 w-[min(17rem,calc(100%-1rem))] border border-line bg-bg/95 p-3 shadow-sm" aria-label="Interactive view quality">
-            <summary className="cursor-pointer text-xs">View quality{!traffic&&rayStatus?.phase==='complete'?' · Refined':''}</summary>
+            <summary className="cursor-pointer text-xs">View quality{!liveLighting&&rayStatus?.phase==='complete'?' · Refined':''}</summary>
             <div className="mt-3 flex items-center justify-between gap-3"><span className="text-xs text-ink-dim">Detail</span><select aria-label="View detail" value={rayQuality} onChange={e=>{setRayStatus(null);setRayQuality(e.target.value as RaytraceQuality)}} className="min-h-8 border border-line bg-bg px-2 text-xs"><option value="balanced">Balanced · faster</option><option value="fine">Fine</option><option value="photo">Photo · full resolution</option></select></div>
-            <p role={!traffic&&rayStatus?.phase==='error'?'alert':'status'} className="mt-2 text-xs">{traffic?'Live traffic · real-time lighting':rayStatus?.phase==='error'?rayStatus.message:rayStatus?.phase==='complete'?`Lighting refined${rayStatus.elapsedMs?` · ${(rayStatus.elapsedMs/1000).toFixed(1)} s`:''}`:rayStatus?.phase==='moving'?'Moving · real-time lighting':rayStatus?.phase==='rendering'?`Refining light · ${rayStatus.samples} / ${rayStatus.target}`:'Preparing enhanced lighting…'}</p>
-            {!traffic&&rayStatus?.phase!=='error'&&<progress aria-label="Lighting refinement" max={rayStatus?.phase==='preparing'?1:RAYTRACE_SAMPLES[rayQuality]} value={rayStatus?.phase==='preparing'?rayStatus.progress:rayStatus?.samples??0} className="mt-2 h-1 w-full accent-[#657e72]"/>}
+            <p role={!liveLighting&&rayStatus?.phase==='error'?'alert':'status'} className="mt-2 text-xs">{liveLighting?'Live scene · real-time lighting':rayStatus?.phase==='error'?rayStatus.message:rayStatus?.phase==='complete'?`Lighting refined${rayStatus.elapsedMs?` · ${(rayStatus.elapsedMs/1000).toFixed(1)} s`:''}`:rayStatus?.phase==='moving'?'Moving · real-time lighting':rayStatus?.phase==='rendering'?`Refining light · ${rayStatus.samples} / ${rayStatus.target}`:'Preparing enhanced lighting…'}</p>
+            {!liveLighting&&rayStatus?.phase!=='error'&&<progress aria-label="Lighting refinement" max={rayStatus?.phase==='preparing'?1:RAYTRACE_SAMPLES[rayQuality]} value={rayStatus?.phase==='preparing'?rayStatus.progress:rayStatus?.samples??0} className="mt-2 h-1 w-full accent-[#657e72]"/>}
             <p className="mt-2 text-[10px] leading-relaxed text-ink-dim">{liveMetrics||rayStatus?`${gpuLabel((liveMetrics?.gpu??rayStatus?.gpu)!)} · `:''}Live motion targets {MASSING_TARGET_FPS} FPS. Lighting refines when the view and traffic are still.</p>
             <p className="mt-2 text-[10px] leading-relaxed text-ink-dim">Balanced adapts resolution for speed. Photo keeps full resolution.</p>
             {(rayStatus?.renderWidth||liveMetrics)&&<p className="mt-2 font-mono text-[10px] text-ink-dim">{rayStatus?.renderWidth?`Still ${rayStatus.renderWidth} × ${rayStatus.renderHeight}`:''}{liveMetrics?` · Motion ${liveMetrics.fps} FPS · ${liveMetrics.dpr}× pixels`:''}</p>}
           </details>}
-          {contextMode&&<div className="absolute bottom-2 left-2 right-2 z-20 flex flex-wrap items-center gap-2 border border-line bg-bg/95 p-2 text-xs"><button type="button" aria-pressed={traffic} onClick={()=>{setRayStatus(null);setTraffic(v=>!v)}} className="min-h-11 border border-line px-3 disabled:opacity-50">{traffic?'Pause traffic':'Play traffic'}</button><button type="button" aria-pressed={golden} onClick={()=>setGolden(v=>!v)} className="min-h-11 border border-line px-3">{golden?'Golden hour':'Daylight'}</button><button type="button" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void villaContainerRef.current?.requestFullscreen().catch(()=>{})}} className="min-h-11 border border-line px-3">Expand view</button><span className="text-ink-dim">Illustrative surroundings · not a site survey</span><a className="underline" href="/exterior-assets/site-context/ATTRIBUTION.md" target="_blank" rel="noreferrer">Model credits</a></div>}
-          <div className="absolute top-2 right-2 z-20 pointer-events-auto">
+          {contextMode&&<div className="absolute bottom-2 left-2 right-14 z-20 max-h-[38%] overflow-auto flex flex-wrap items-center gap-2 border border-line bg-bg/95 p-2 text-xs"><button type="button" aria-pressed={traffic} onClick={()=>{setRayStatus(null);setTraffic(v=>!v)}} className="min-h-11 border border-line px-3 disabled:opacity-50">{traffic?'Pause traffic':'Play traffic'}</button><SitePreviewTools value={sitePreview} change={s=>{setRayStatus(null);setSitePreview(s)}}/><span className="text-ink-dim">Illustrative surroundings · not a site survey</span><a className="underline" href="/exterior-assets/site-context/ATTRIBUTION.md" target="_blank" rel="noreferrer">Model credits</a></div>}
+          <div hidden={inspecting} className="absolute top-2 right-2 z-20 pointer-events-auto">
             <ExportDropdown
               label="Download Villa"
               title="Download Interactive Villa"
@@ -255,14 +259,7 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
                   ext: '.glb',
                   onExport: async () => {
                     const fileUrl = (currentSolar ?? result).files.glb
-                    if (fileUrl) {
-                      const a = document.createElement('a')
-                      a.href = fileUrl
-                      a.download = currentSolar ? 'villa-building-plus-solar.glb' : 'villa-building-only.glb'
-                      document.body.appendChild(a)
-                      a.click()
-                      document.body.removeChild(a)
-                    }
+                    if (fileUrl) await downloadUrl(fileUrl, currentSolar ? 'villa-building-plus-solar.glb' : 'villa-building-only.glb')
                   },
                 },
                 {
@@ -271,33 +268,78 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
                   ext: '.blend',
                   onExport: async () => {
                     const fileUrl = (currentSolar ?? result).files.blend
-                    if (fileUrl) {
-                      const a = document.createElement('a')
-                      a.href = fileUrl
-                      a.download = currentSolar ? 'villa-building-plus-solar.blend' : 'villa-building-only.blend'
-                      document.body.appendChild(a)
-                      a.click()
-                      document.body.removeChild(a)
-                    }
+                    if (fileUrl) await downloadUrl(fileUrl, currentSolar ? 'villa-building-plus-solar.blend' : 'villa-building-only.blend')
                   },
                 },
               ]}
             />
           </div>
           {referenceFacade&&<p className="absolute bottom-2 left-2 right-2 z-10 bg-bg/90 px-3 py-2 text-xs text-ink-dim">Accepted reference facade overlay · source building retained. <Link className="underline" to="/workspace/plan#reference-facade">Edit / return to original</Link></p>}
-          <VillaSceneCanvas key={`${result.files.glb}:${contextMode}`} realistic={contextMode} golden={contextMode&&golden} dynamicShadows={traffic} massingSpan={Math.max(building.plot.widthMm,building.plot.depthMm)/1000} sceneRevision={sceneRevision} onMetrics={setLiveMetrics} raytrace={refineLight?{quality:rayQuality,onStatus:setRayStatus,revision:sceneRevision}:undefined}>
-            <Suspense fallback={null}><group ref={liveExport}><AcceptedVillaModel fit={!contextMode} exteriorPalette={viewFacade.exteriorPalette} url={result.files.glb} facadeDesign={!!facadeDesign} replaceParkedCars gardenShade={brief.rooms.priorities.garden && brief.rooms.priorities.gardenShade} separateRoofTanks={!!pipelines} style={referenceFacade?.operation==='style-transfer'?referenceFacade.geometry.style:undefined}/><PlinthEnclosureLayer building={building} url={result.files.glb}/>{facadeDesign&&<FacadeDesignLayer model={facadeDesign} url={result.files.glb}/>}<ParkedCarsLayer url={result.files.glb} choice={parkedCar} building={building}/>{referenceFacade&&<ReferenceLayer geometry={referenceFacade.geometry}/>}
+          <VillaSceneCanvas key={`${result.files.glb}:${contextMode}`} realistic={contextMode} golden={contextMode&&golden} sun={contextMode?light:undefined} dynamicShadows={traffic} massingSpan={Math.max(building.plot.widthMm,building.plot.depthMm)/1000} sceneRevision={sceneRevision} onMetrics={setLiveMetrics} onError={() => setSettledModel(result.files.glb)} raytrace={refineLight?{quality:rayQuality,onStatus:setRayStatus,revision:sceneRevision}:undefined}>
+            <Suspense fallback={null}><group ref={inspectionRoot}><group ref={liveExport}><AcceptedVillaModel inspectionFloors={contextMode?undefined:building.floors} fit={!contextMode} exteriorPalette={viewFacade.exteriorPalette} url={result.files.glb} onReady={setSettledModel} facadeDesign={!!facadeDesign} replaceParkedCars gardenShade={brief.rooms.priorities.garden && brief.rooms.priorities.gardenShade} separateRoofTanks={!!pipelines} style={referenceFacade?.operation==='style-transfer'?referenceFacade.geometry.style:undefined}/><PlinthEnclosureLayer building={building} url={result.files.glb}/>{facadeDesign&&<FacadeDesignLayer model={facadeDesign} url={result.files.glb}/>}<group name="parking_car"><ParkedCarsLayer url={result.files.glb} choice={parkedCar} building={building}/></group>{referenceFacade&&<ReferenceLayer geometry={referenceFacade.geometry}/>}
               <ServiceClosureLayer building={building} design={finishedPlan} url={result.files.glb}/>
               {building.entryRamp&&<EntryRampLayer ramp={building.entryRamp}/>}
               {shade!=='original'&&<BalconyShadeLayer url={result.files.glb} choice={shade}/>}
-              <SolarLayer layout={solar.displayLayout} roof={solar.displayRoof} reservedAreas={solar.displayConfiguration.inputs.reservedAreas} selectedIds={solar.selectedIds} onSelect={solar.pickPanel}/>
-              {pipelines&&<><ResizableRoofTanks url={result.files.glb} ports={pipelines.originalPorts} diameterScale={pipelines.options.roofDiameterScale??1} heightScale={pipelines.options.roofHeightScale??1} xray={false} onSelect={()=>{}}/><ProjectPipelineLayer network={pipelines} water={waterPipes} drain={drainPipes} rainwater={rainPipes} xray={pipeXray}/></>}
-            </group><SolarCamera request={solar.camera} roof={solar.displayRoof} layout={solar.displayLayout} selectedIds={solar.selectedIds}/></Suspense>
-            {contextMode&&<Suspense fallback={null}><RealisticSiteEnvironment key={result.files.glb} house={liveExport} building={building} traffic={traffic} golden={golden} onReady={siteLoaded}/><MassingRoomLife design={finishedPlan} golden={golden} onReady={roomsReady}/><PhotoExteriorSurfaces root={liveExport} revision={signature+facadeDesign.signature} onReady={surfacesReady}/></Suspense>}
+              <group name="solar_services"><SolarLayer layout={solar.displayLayout} roof={solar.displayRoof} reservedAreas={solar.displayConfiguration.inputs.reservedAreas} selectedIds={solar.selectedIds} onSelect={solar.pickPanel}/></group>
+              {pipelines&&<group name="services_layer"><ResizableRoofTanks url={result.files.glb} ports={pipelines.originalPorts} diameterScale={pipelines.options.roofDiameterScale??1} heightScale={pipelines.options.roofHeightScale??1} xray={false} onSelect={()=>{}}/><ProjectPipelineLayer network={pipelines} water={waterPipes} drain={drainPipes} rainwater={rainPipes} xray={pipeXray}/></group>}
+            </group>
+            {!contextMode && pipelines && warmModel===result.files.glb && <group name="services_layer" visible={inspecting}>
+              <ProjectPipelineLayer network={pipelines} water={!waterPipes} drain={!drainPipes} rainwater={false} xray={pipeXray}/>
+            </group>}
+            {!contextMode && warmModel===result.files.glb && <group name="inspection_furnishings" visible={inspecting}>
+              <Suspense fallback={null}><MassingRoomLife allRooms design={finishedPlan} golden={false} onReady={roomsReady}/></Suspense>
+            </group>}
+            </group>
+            {!contextMode && <InspectParts root={inspectionRoot} floors={building.floors} store={inspection} revision={sceneRevision+String(warmModel)}/>}
+            <SolarCamera request={solar.camera} roof={solar.displayRoof} layout={solar.displayLayout} selectedIds={solar.selectedIds}/></Suspense>
+            {contextMode&&<Suspense fallback={null}><RealisticSiteEnvironment key={result.files.glb} house={liveExport} building={building} traffic={traffic} preview={sitePreview} onReady={siteLoaded}/><MassingRoomLife design={finishedPlan} lamps={light.lamps} golden={golden} onReady={roomsReady}/><PhotoExteriorSurfaces root={liveExport} revision={signature+facadeDesign.signature} onReady={surfacesReady}/></Suspense>}
           </VillaSceneCanvas>
+          {!contextMode && <div className="absolute bottom-2 left-2 right-14 z-20 max-h-[38%] overflow-auto border border-line bg-bg/95 p-2 shadow-sm">
+            <InspectionTools store={inspection}/>
+          </div>}
         </div>
-
+        <p className="mt-2 text-xs text-ink-dim md:hidden">{translateUi('Drag to rotate. Pinch to zoom.')}</p>
       </div>
+      <details className="mt-4 border border-line bg-bg-raised p-4">
+        <summary className="cursor-pointer font-medium">Photo renders</summary>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-xs">View angle
+            <select value={result.files[photoAngle] ? photoAngle : 'hero'} onChange={e => setPhotoAngle(e.target.value as typeof photoAngle)} className="min-h-11 border border-line bg-bg px-3 text-sm">
+              <option value="hero">Three-quarter exterior</option>{result.files.front && <option value="front">Front elevation</option>}{result.files.aerial && <option value="aerial">Aerial</option>}
+            </select>
+          </label>
+          <button type="button" disabled={busy || !!activePreview}
+            className="min-h-11 border border-line-strong px-4 text-sm disabled:opacity-50" onClick={() => void generate(finishedPlan, result.seed, 'final', true, result.jobId)}>
+            {busy ? 'Rendering in the background…' : 'Render high quality'}
+          </button>
+          <a className="py-3 text-xs underline" href="#villa-interactive-view">Keep exploring in 3D</a>
+        </div>
+        <figure className="mt-3">
+          <a href={result.files[photoAngle] ?? result.files.hero} target="_blank" rel="noreferrer"><img src={result.files[photoAngle] ?? result.files.hero} loading="lazy" alt={`Villa · ${result.files[photoAngle] ? photoAngle : "hero"} view`} className="max-h-[65vh] w-full object-contain" /></a>
+          <figcaption className="mt-1 text-xs text-ink-dim">{matchingFacade && result.finishSignature === signature ? (result.quality === 'final' ? 'High-quality render' : 'Preview render') : 'Previously rendered version'}</figcaption>
+        </figure>
+      </details>
+    </>}
+    <FacadeDesignControls modern={brief.style.character==='modern-box'} value={facadeSettings} model={savedFacade} onChange={changeFacade} onRender={()=>void generate(finishedPlan,result?.seed??selectedSeed??plan.dna.seed,quality,true,result?.jobId)} busy={busy || !!activePreview} rendered={matchingFacade}/>
+    {activePreview && <section className="mt-3 space-y-2 border border-line bg-bg-raised p-4 text-sm" aria-label="Roof change preview">
+      <h3 className="font-display text-lg">{isModernStyle(activePreview.facadeStyle) ? MODERN_DESIGNS[activePreview.facadeStyle].name : 'Automatic façade mix'} preview</h3>
+      <p className="text-ink-dim">Plan · {building.floors.length} floor layouts used. 3D · {savedFacade.parts.filter(p=>p.zoneId.startsWith('roof:')).length} → {facadeDesign.parts.filter(p=>p.zoneId.startsWith('roof:')).length} added roof details.</p>
+      <p className="text-ink-dim">Utilities use the source roof model. Review rooftop solar and rain collection for the proposed detail. The concept BOQ prices the source roof footprint.</p>
+      <p className="text-xs text-ink-dim">{facadeDesign.notes[0]}</p>
+      <div className="flex gap-2">
+        <button type="button" className="border border-line-strong px-3 py-2" onClick={() => {
+          setFacadeUndo({plan,before:facadeSettings,after:activePreview})
+          setFacadeDesign(activePreview)
+          setFacadePreview(null)
+        }}>Apply exterior change</button>
+        <button type="button" className="border border-line px-3 py-2" onClick={() => setFacadePreview(null)}>Discard preview</button>
+      </div>
+    </section>}
+    {validUndo && !activePreview && <button type="button" className="mt-2 border border-line px-3 py-2 text-xs" onClick={() => {
+      setFacadeDesign(validUndo.before)
+      setFacadeUndo(null)
+    }}>Undo exterior change</button>}
+    {result && <>
       <label className="mt-4 flex flex-wrap items-center gap-3 text-xs">Parked car<select aria-label="Parked car" className="min-h-11 border border-line bg-bg px-3" value={parkedCar} onChange={e=>edit(b=>{b.specs??={overrides:{}};b.specs.overrides['visual-model-parked-car']=e.target.value})}>{Object.entries(VEHICLES).filter(([id])=>id!=='compact-hatch').map(([id,car])=><option key={id} value={id}>{car.label}</option>)}</select><a className="underline text-ink-dim" href="/exterior-assets/free-cars/SOURCE.md" target="_blank" rel="noreferrer">Car model credits</a></label>
       <section className="mt-4 border border-line bg-bg-raised p-4" aria-label={translateUi('Water & drainage pipelines')}>
         <label className="mb-4 flex flex-wrap items-center gap-3 text-xs">Balcony shade<select aria-label="Balcony shade" className="min-h-11 border border-line bg-bg px-3" value={shade} onChange={e=>edit(b=>{b.specs??={overrides:{}};b.specs.overrides[SHADE_CONTROL]=shadeChoice(e.target.value)})}>{SHADE_CHOICES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><span className="text-ink-dim">Existing framed balconies · live 3D / combined GLB only · saved images unchanged</span><a className="underline" href="https://kenney.nl/assets/city-kit-commercial" target="_blank" rel="noreferrer">Kenney · CC0</a></label>

@@ -47,6 +47,7 @@ try {
 
 // Render injects PORT; keep the old var as a local fallback.
 const PORT = Number(process.env.PORT || process.env.RENDER_PROXY_PORT || 8787)
+const HOST = process.env.RENDER_PROXY_HOST || undefined
 
 const INSPIRATION_PROMPT = `Classify the villa architecture in this reference image. Return only JSON with one value for each key below. Read the image as design inspiration, never as a floor plan or geometry to copy.
 styleFamily: modern-indian, contemporary-indian, luxury-modern, minimal-modern, tropical-modern, modern-kerala, kerala-contemporary, courtyard-modern, resort-luxury, neo-classical, contemporary-classical, urban-premium
@@ -252,7 +253,7 @@ const server = createServer(async (req, res) => {
   return send(res, 404, { error: 'not found' })
 })
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(
     `[formstead] http://localhost:${PORT}  static=${SERVE_STATIC ? 'dist' : 'off'}  ` +
       `render=gemini-web/mock  interior=blender-360`,

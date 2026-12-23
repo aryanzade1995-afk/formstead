@@ -12,7 +12,7 @@ import { disposeWalkthroughAsset } from '@/lib/three/loadWalkthroughAsset.ts'
 RectAreaLightUniformsLib.init()
 
 /** Furnished rooms use the original house coordinates. */
-export default function MassingRoomLife({ design, golden, onReady }: { design: Design; golden: boolean; onReady: () => void }) {
+export default function MassingRoomLife({ design, golden, lamps, allRooms=false, onReady }: { design: Design; golden: boolean; lamps?: number; allRooms?: boolean; onReady: () => void }) {
   const data = useMemo(() => {
     try {
       const source = createWalkthroughSource(design, { hardChecksPass: true }, { style: 'modern', lighting: 'warm', furnitureDensity: 'medium' })
@@ -21,7 +21,7 @@ export default function MassingRoomLife({ design, golden, onReady }: { design: D
       const geometry = prepareWalkthroughGeometry(buildWalkthroughScene(source.building, { hardChecksPass: true }))
       const appearance = prepareWalkthroughAppearance(design, source, geometry)
       return {
-        app: {
+        app: allRooms ? appearance : {
           ...appearance,
           skins: [],
           furniture: appearance.furniture.filter(piece => piece.roomId && keys.has(piece.roomId)),
@@ -39,7 +39,7 @@ export default function MassingRoomLife({ design, golden, onReady }: { design: D
       // A room furnishing preview can be unavailable for an otherwise valid exterior.
       return null
     }
-  }, [design])
+  }, [design, allRooms])
   const [ready, setReady] = useState<{ data: NonNullable<typeof data>; root: Group | null } | null>(null)
   const invalidate = useThree(s => s.invalidate)
   useEffect(() => {
@@ -47,16 +47,17 @@ export default function MassingRoomLife({ design, golden, onReady }: { design: D
     let active = true, owned: Group | undefined
     void buildWalkthroughAppearanceGroup(data.app, () => active).then(root => {
       if (!active) { disposeWalkthroughAsset(root); return }
+      if(allRooms) root.traverse(o=>{o.castShadow=false})
       owned = root
       setReady({ data, root })
     }).catch(() => { if (active) setReady({ data, root: null }) })
     return () => { active = false; if (owned) disposeWalkthroughAsset(owned) }
-  }, [data])
+  }, [data,allRooms])
   useEffect(() => {
     if (!data || ready?.data === data) { onReady(); invalidate() }
   }, [ready, data, onReady, invalidate])
   return <group name="Photographic_room_life" userData={{ presentation_only: true }}>
     {ready?.data === data && ready.root && <primitive object={ready.root} dispose={null} />}
-    {data?.lights.map(light => <rectAreaLight key={light.id} name="Photo_room_light" userData={{ photographicLight: true }} position={light.position} rotation={[-Math.PI / 2, 0, 0]} width={.65} height={.65} intensity={golden ? 150 : 20} color="#ffcf99" />)}
+    {!allRooms && data?.lights.map(light => <rectAreaLight key={light.id} name="Photo_room_light" userData={{ photographicLight: true }} position={light.position} rotation={[-Math.PI / 2, 0, 0]} width={.65} height={.65} intensity={lamps ?? (golden ? 150 : 20)} color="#ffcf99" />)}
   </group>
 }

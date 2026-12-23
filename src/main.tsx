@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
+import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { App } from './App.tsx'
 import './index.css'
 import {FormsteadLoading} from './components/FormsteadLoading.tsx'
@@ -56,6 +58,17 @@ const router = createBrowserRouter([
   { path: '/share/finishes/:token', lazy: SharedFinishes },
   { path: '/__styles', lazy: StyleSheet },
 ])
+
+if (Capacitor.getPlatform() === 'android') {
+  void CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+    const sheet = document.querySelector<HTMLDialogElement>('dialog:modal')
+    const expandedVilla = document.querySelector<HTMLButtonElement>('[data-exit-villa-view]')
+    if (sheet) sheet.close()
+    else if (expandedVilla) expandedVilla.click()
+    else if (canGoBack) void router.navigate(-1)
+    else void CapacitorApp.minimizeApp()
+  })
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

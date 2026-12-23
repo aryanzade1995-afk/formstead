@@ -37,7 +37,7 @@ export function DrawingWorkspace({ design, onFloorChange, initialFloorLevel, hig
           size="sm"
           title="Download 2D Drawing"
           items={[
-            { id: 'svg', label: 'Vector Plan', ext: 'SVG', onExport: () => { if (svgRef.current) downloadSvg(svgRef.current, name, { background: bg }) } },
+            { id: 'svg', label: 'Vector Plan', ext: 'SVG', onExport: () => { if (svgRef.current) return downloadSvg(svgRef.current, name, { background: bg }) } },
             { id: 'png', label: 'High-DPI Sheet', ext: 'PNG', onExport: () => { if (svgRef.current) return downloadSvgAsPng(svgRef.current, name, { background: bg, scale: 2 }) } },
             { id: 'pdf', label: 'A3 Print Sheet', ext: 'PDF', onExport: () => { if (svgRef.current) return downloadSheetPdf(svgRef.current, name) } },
           ]}
@@ -73,7 +73,7 @@ export function DrawingWorkspace({ design, onFloorChange, initialFloorLevel, hig
       </div>
       <p className="my-2 text-center font-mono text-[10px] text-ink-faint">{translateUi(Math.round(zoom * 100))}%</p>
       <div className="grid grid-cols-2 gap-2">
-        <button className={button} onClick={() => svgRef.current && downloadSvg(svgRef.current, name, { background: bg })}>{translateUi("Download SVG")}</button>
+        <button className={button} onClick={() => { setExportError(''); if (svgRef.current) void downloadSvg(svgRef.current, name, { background: bg }).catch(e => setExportError(String(e.message))) }}>{translateUi("Download SVG")}</button>
         <button className={button} onClick={() => svgRef.current && void downloadSvgAsPng(svgRef.current, name, { background: bg, scale: 2 })}>{translateUi("Download PNG")}</button>
         <button className={button} onClick={() => window.print()}>{translateUi("Print")}</button>
         <button className={button} onClick={() => { setExportError(''); if (svgRef.current) void downloadSheetPdf(svgRef.current, name).catch(e => setExportError(String(e.message))) }}>{translateUi("Download PDF")}</button>

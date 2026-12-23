@@ -1,6 +1,6 @@
 import {create} from 'zustand'
 import type {Design} from '@/lib/engine/types.ts'
-export const useConceptProgress=create<{active:boolean;value:number;label:string;error?:string;plans:(Design|undefined)[];sourceBrief?:DirectionsInput['brief']}>(()=>({active:false,value:0,label:'Preparing your brief',plans:[],error:undefined}))
+export const useConceptProgress=create<{active:boolean;value:number;label:string;error?:string;plans:(Design|undefined)[];sourceBrief?:DirectionsInput['brief']}>(()=>({active:false,value:0,label:'Finding floor plans',plans:[],error:undefined}))
 const pending=new Map<string,Promise<Result>>()
 let activeRequest:{key:string;cancel:()=>void}|undefined
 let currentRequestKey:string|undefined
@@ -14,7 +14,7 @@ export function runDirections(input: DirectionsInput): Promise<Result> {
   if(existing)return existing
   activeRequest?.cancel()
   activeRequest=undefined;currentRequestKey=key
-  useConceptProgress.setState({active:true,value:0,label:'Preparing your brief',error:undefined,plans:[],sourceBrief:input.brief})
+  useConceptProgress.setState({active:true,value:2,label:'Starting the plan solver',error:undefined,plans:[],sourceBrief:input.brief})
   const task=new Promise<Result>((resolve, reject) => {
     let worker: Worker
     try {
@@ -37,6 +37,7 @@ export function runDirections(input: DirectionsInput): Promise<Result> {
       else reject(new Error(event.data.error ?? 'Directions could not be generated.'))
     }
     worker.onerror = (event) => { done(); reject(new Error(event.message || 'Directions worker failed.')) }
+    worker.onmessageerror = () => { done(); reject(new Error('The plan solver could not return its result. Try again.')) }
     // plain data only: the brief, the pinned choice and the recent-villa history
     worker.postMessage(JSON.parse(JSON.stringify(input)))
   }).finally(()=>{pending.delete(key);if(currentRequestKey===key){currentRequestKey=undefined;activeRequest=undefined;useConceptProgress.setState({active:false})}})

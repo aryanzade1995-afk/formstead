@@ -2,20 +2,27 @@ import base64
 import gzip
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import urllib.request
+from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 
 import gradio as gr
 import spaces
 
 APP_DIR = Path(__file__).resolve().parent
-BLENDER_DIR = Path("/tmp/blender")
+VILLA_ONLY = os.environ.get("FORMSTEAD_VILLA_ONLY") == "1"
+# Use a Blender release with Blackwell support for the dedicated ZeroGPU Space.
+BLENDER_VERSION = "4.5.16" if VILLA_ONLY else "4.3.2"
+BLENDER_DIR = Path(f"/tmp/formstead-blender-{BLENDER_VERSION}")
 BLENDER_BIN = BLENDER_DIR / "blender"
-BLENDER_URL = "https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz"
+BLENDER_URL = f"https://download.blender.org/release/Blender{BLENDER_VERSION.rsplit('.', 1)[0]}/blender-{BLENDER_VERSION}-linux-x64.tar.xz"
+VILLA_ARTIFACTS = Path(tempfile.gettempdir()) / "formstead-villa-artifacts"
 
 install_lock = threading.Lock()
 render_lock = threading.Lock()
@@ -77,7 +84,7 @@ def rewrite_args(args: list[str], input_path: Path, out_dir: Path, files_dir: Pa
     return rewritten, explicit_out_file
 
 
-def render_blender(payload_json: str) -> str:
+def render_blender(payload_json: str, *, device: str = "CPU", artifact_dir: Path | None = None) -> str:
     try:
         body = json.loads(payload_json)
         input_json = body.get("inputJson")
@@ -95,7 +102,7 @@ def render_blender(payload_json: str) -> str:
 
         blender_exe = ensure_blender()
 
-        with render_lock:
+        with (render_lock if device == "CPU" else nullcontext()):
             with tempfile.TemporaryDirectory(prefix="bp_render_") as tmp:
                 tmp_path = Path(tmp)
                 files_dir = tmp_path / "files"
@@ -160,8 +167,9 @@ def render_blender(payload_json: str) -> str:
                 ]
                 env = {
                     **os.environ,
-                    "LIBGL_ALWAYS_SOFTWARE": "1",
-                    "VILLA_CYCLES_DEVICE": "CPU",
+                    "LIBGL_ALWAYS_SOFTWARE": "1" if device == "CPU" else "0",
+                    "VILLA_CYCLES_DEVICE": device,
+                    "VILLA_REQUIRE_CYCLES_GPU": "0" if device == "CPU" else "1",
                     "VILLA_HEADLESS_ENGINE": "CYCLES",
                     "BLENDER_HEADLESS_ENGINE": "CYCLES",
                     "VILLA_DISABLE_EEVEE_RAYTRACING": "1",
@@ -184,6 +192,12 @@ def render_blender(payload_json: str) -> str:
                         }
                     )
 
+                if artifact_dir is not None:
+                    for item in out_dir.iterdir():
+                        if item.is_file():
+                            shutil.move(item, artifact_dir / item.name)
+                    return json.dumps({"ok": True, "stdout": log_text[-4000:]})
+
                 files_b64: dict[str, str] = {}
                 files_gz_b64: dict[str, str] = {}
                 for item in out_dir.iterdir():
@@ -201,20 +215,89 @@ def render_blender(payload_json: str) -> str:
         return json.dumps({"ok": False, "error": f"Worker exception: {exc}"})
 
 
-@spaces.GPU
 def check_status():
-    return f"Blender ready: {BLENDER_BIN.is_file()}"
+    return f"Blender {BLENDER_VERSION} ready: {BLENDER_BIN.is_file()}"
 
 
-with gr.Blocks(title="BrickPilot Blender Worker") as demo:
-    gr.Markdown("# BrickPilot Blender 4.3.2 Worker\nThis Space renders 3D villa, solar, interior, and CAD scenes for BrickPilot.")
+def villa_job(payload_json: str) -> str:
+    if len(payload_json) > 4_000_000:
+        raise ValueError("The villa scene is too large")
+    body = json.loads(payload_json)
+    if not isinstance(body, dict):
+        raise ValueError("A villa render request is required")
+    scene = body.get("inputJson")
+    view, quality = body.get("view"), body.get("quality")
+    if not isinstance(scene, dict) or view not in ("hero", "all") or quality not in ("preview", "final"):
+        raise ValueError("A villa scene, view and render quality are required")
+    building, design = scene.get("buildingModel"), scene.get("villaDesignDNA")
+    if not isinstance(building, dict) or not isinstance(building.get("planId"), str) or not isinstance(design, dict):
+        raise ValueError("The scene does not identify a villa plan")
+    seed = design.get("seed")
+    if type(seed) is not int or abs(seed) > 2**53 - 1:
+        raise ValueError("The villa seed is out of range")
+
+    args = ["--input", "input.json", "--out-dir", "out", "--name", f"villa_{seed}",
+            "--production-names", "--quality", quality, "--engine", "CYCLES"]
+    args.extend(["--direction-image", "--render"] if view == "hero" else ["--render-all"])
+    samples = body.get("samples")
+    if samples is not None:
+        if not re.fullmatch(r"\d{1,3}", str(samples)) or not 1 <= int(samples) <= 256:
+            raise ValueError("Render samples must be between 1 and 256")
+        args.extend(["--samples", str(samples)])
+    resolution = body.get("resolution")
+    if resolution is not None:
+        match = re.fullmatch(r"(\d{2,4})x(\d{2,4})", str(resolution))
+        if not match or not all(64 <= int(side) <= 4096 for side in match.groups()):
+            raise ValueError("Render dimensions must be between 64 and 4096 pixels")
+        args.extend(["--resolution", resolution])
+    return json.dumps({"inputJson": scene, "args": args})
+
+
+@spaces.GPU(duration=120)
+def render_villa_on_gpu(prepared_job: str, artifact_dir: str | None) -> str:
+    return render_blender(prepared_job, device="CUDA", artifact_dir=Path(artifact_dir) if artifact_dir else None)
+
+
+def render_villa(payload_json: str) -> tuple[str, list[str]]:
+    artifact_dir = None
+    try:
+        prepared_job = villa_job(payload_json)
+        ensure_blender()
+        if json.loads(payload_json).get("artifactFiles") is True:
+            VILLA_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+            expires_before = time.time() - 3600
+            for entry in VILLA_ARTIFACTS.iterdir():
+                try:
+                    if entry.is_dir() and not entry.is_symlink() and entry.stat().st_mtime < expires_before:
+                        shutil.rmtree(entry, ignore_errors=True)
+                except FileNotFoundError:
+                    pass
+            artifact_dir = Path(tempfile.mkdtemp(prefix="villa-", dir=VILLA_ARTIFACTS))
+        result = render_villa_on_gpu(prepared_job, str(artifact_dir) if artifact_dir else None)
+        if artifact_dir is not None:
+            if json.loads(result).get("ok"):
+                return result, [str(file) for file in sorted(artifact_dir.iterdir()) if file.is_file()]
+            shutil.rmtree(artifact_dir, ignore_errors=True)
+        return result, []
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        if artifact_dir is not None:
+            shutil.rmtree(artifact_dir, ignore_errors=True)
+        return json.dumps({"ok": False, "error": str(error)}), []
+
+
+with gr.Blocks(title="Formstead Blender Worker", delete_cache=(600, 1800)) as demo:
+    gr.Markdown(f"# Formstead Blender {BLENDER_VERSION} Worker")
     status_box = gr.Textbox(label="Worker Status", value=lambda: f"Blender ready: {BLENDER_BIN.is_file()}")
     gr.Button("Refresh Status").click(check_status, outputs=status_box)
 
     api_in = gr.Textbox(visible=False)
     api_out = gr.Textbox(visible=False)
     api_btn = gr.Button("Render API", visible=False)
-    api_btn.click(render_blender, inputs=api_in, outputs=api_out, api_name="render_blender")
+    if VILLA_ONLY:
+        villa_files = gr.File(file_count="multiple", visible=False)
+        api_btn.click(render_villa, inputs=api_in, outputs=[api_out, villa_files], api_name="render_villa", concurrency_limit=4)
+    else:
+        api_btn.click(render_blender, inputs=api_in, outputs=api_out, api_name="render_blender")
 
 
 if __name__ == "__main__":

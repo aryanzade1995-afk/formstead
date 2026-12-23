@@ -15,6 +15,9 @@ async function selectedFinishMap(image?:string){
  return pending
 }
 async function template(id:string){
+ // Node has no origin for catalogue URLs. Avoid leaving a failed relative
+ // request in Three's pending-loader table when replaying exported rooms.
+ if(typeof document==='undefined')throw new Error('Browser asset loading is unavailable')
  const asset=interiorAsset(id);if(!asset)throw new Error('Unknown interior asset')
  let pending=templates.get(id)
  if(!pending){pending=new GLTFLoader().loadAsync(`${asset.url}?v=${asset.sha256.slice(0,12)}`).then(g=>{
@@ -41,6 +44,9 @@ export async function instantiateInteriorModel(instance:InteriorModelInstance,lo
    if(role==='paint'&&instance.finish){m.roughness=instance.finish.rough;if(finishMap){m.map=finishMap;m.color.set('#ffffff')}}
    const colour=instance.materialColors?.[m.name]??instance.materialColors?.[m.name.replace(/\.\d+$/,'')]
    if(colour)m.color.set(colour)
+   if(instance.materialColors?.['*'] && m.metalness < .55 && !m.transparent) {
+     m.color.set(instance.materialColors['*'])
+   }
    return m
   }
   o.material=Array.isArray(o.material)?o.material.map(clone):clone(o.material)

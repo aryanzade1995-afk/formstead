@@ -7,6 +7,7 @@ import { measuredPlanSchema, measuredFloorsSchema } from '@/lib/existing/survey.
 import { selectAdaptiveVilla } from '@/lib/engine/fingerprint/AdaptiveVillaSearch.ts'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { Capacitor } from '@capacitor/core'
 import { immer } from 'zustand/middleware/immer'
 import { compile, type CanonicalModel } from '@/lib/model/canonical.ts'
 import { briefSchema, defaultBrief, geometryBrief, parseStoredBrief, type Brief } from '@/lib/model/brief.ts'
@@ -377,6 +378,10 @@ function runPlanOp(get: () => StudioState, set: Setter, run: (layout: LayoutDoc,
 
 function newProjectBrief(): Brief {
  const brief=defaultBrief()
+ if (Capacitor.isNativePlatform()) {
+   brief.site.plotWidth = 18
+   brief.site.plotDepth = 24
+ }
  if(brief.style.character==='modern-box') brief.facadeDesign={...automaticFacadeDesign(41),facadeStyle:'cantilever_modern'}
  return brief
 }
@@ -384,19 +389,22 @@ function newProjectBrief(): Brief {
 export type DirectionsInput = Pick<StudioState, 'brief' | 'pinned' | 'referencePreferences' | 'recentVillaFingerprints' | 'diversityLimits'>
 /** The four design directions for a brief. Pure: it runs on the main thread or in the directions worker. */
 export function computeDirections(cur: DirectionsInput, progress?: (value:number,label:string)=>void,onPlan?:(plan:Design,index:number)=>void) {
-    progress?.(0,"Preparing your brief")
+    progress?.(4, 'Finding floor plans')
     const model = compile(cur.brief)
     const dirs: DirectionOption[] = [], debug: FingerprintDebug[] = []
     let history = cur.recentVillaFingerprints, notice: string | null = null
     // every direction stands on its own plan shape, so the four houses differ
     // in form, not only in trim; a shape the plot cannot take falls back to
     // the brief's own plan
-    const plans: { plan: Design; massing: MassingType; planSeed?: number }[] = distinctDirectionPlans(model,4,SITE_FORM_VERSION,cur.pinned?undefined:onPlan)
+    const plans: { plan: Design; massing: MassingType; planSeed?: number }[] = distinctDirectionPlans(
+      model, 4, SITE_FORM_VERSION, cur.pinned ? undefined : onPlan,
+      (attempt) => progress?.(Math.min(18, 4 + attempt), `Checking floor plan layouts · ${attempt} tried`),
+    )
     plans.forEach((source,index)=>{source.plan={...source.plan,model:{...source.plan.model,brief:{...source.plan.model.brief,facadeDesign:{...automaticFacadeDesign(source.plan.dna.seed,cur.brief.facadeDesign),exteriorPalette:EXTERIOR_PALETTES[index%4].id}}}}})
     const plan=plans[0]?.plan??generate(model,{formVersion:SITE_FORM_VERSION})
     progress?.(20,"Floor plan options prepared")
     const modernSet=cur.brief.style.character==='modern-box'&&(!cur.brief.style.composition||(MODERN_DIRECTION_COMPOSITIONS as readonly string[]).includes(cur.brief.style.composition))
-    if (!plans.length && !modernSet && validate(plan).hardChecksPass) plans.push({ plan, massing: plan.massingType,planSeed:plan.planSeed })
+    if (!plans.length && validate(plan).hardChecksPass) plans.push({ plan, massing: plan.massingType,planSeed:plan.planSeed })
     if(modernSet&&plans.length<4)notice=`${plans.length} distinct modern compositions fit this brief. Adjust the plot or room requirements to explore more.`
     const option = (r: Result, index: number, novelty: number, source?: (typeof plans)[number]): DirectionOption => ({
       planFingerprint:planFingerprint(r.design),

@@ -17,8 +17,18 @@ services:
         value: "gemini"
       - key: INTERIOR_PROVIDER
         value: "gemini"
-      - key: BLENDER_REMOTE_URL
-        value: "https://dhruvplayz-brickpilot-blender.hf.space"
+      - key: BLENDER_VILLA_REMOTE_URL
+        value: "https://rnzzz-formstead-blender.hf.space"
+      - key: BLENDER_DISABLE_REMOTE
+        value: "1"
+      - key: VILLA_RENDER_CONCURRENCY
+        value: "4"
+      - key: VILLA_PREVIEW_RESOLUTION
+        value: "960x720"
+      - key: VILLA_PREVIEW_SAMPLES
+        value: "16"
+      - key: HF_TOKEN
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: VITE_SUPABASE_URL

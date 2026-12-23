@@ -1,3 +1,4 @@
+import { automaticFacadeDesign } from '@/lib/model/facadeDesign.ts'
 import {useDirectionRecommendations} from '@/state/directionAdviceClient.ts'
 import {DirectionComparison} from '@/components/DirectionComparison.tsx'
 import {DirectionRecommendation} from '@/components/DirectionRecommendation.tsx'
@@ -72,8 +73,17 @@ export function Directions() {
     </div>
   </div>
   if (!directions) {
-    if(!conceptProgress.error)return null
-    return <div className="mx-auto max-w-[1400px] px-6 py-8 md:px-10"><WorkspaceTabs/><div role="alert" className="mt-6 border border-line p-4 text-sm"><p>{conceptProgress.error}</p><button className="mt-3 min-h-11 border border-line px-4" onClick={()=>void explore()}>Retry directions</button></div></div>
+    return <div className="mx-auto max-w-[1400px] px-6 py-8 md:px-10">
+      <WorkspaceTabs />
+      <section className="mt-6 space-y-3 border border-line p-4">
+        <h1 className="font-display text-2xl">{translateUi(conceptProgress.error ? 'Directions need another try' : 'Finding floor plans')}</h1>
+        {conceptProgress.error && <p role="alert" className="text-sm">{conceptProgress.error}</p>}
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <Link to="/workspace" className="underline">{translateUi('Edit brief')}</Link>
+          {conceptProgress.error && <button className="min-h-11 border border-line px-4" onClick={()=>void explore()}>{translateUi('Retry directions')}</button>}
+        </div>
+      </section>
+    </div>
   }
 
   if (directions.length === 0) {
@@ -100,17 +110,24 @@ export function Directions() {
     if(selecting)return
     setSelecting(d.design.id);setSelectionError('')
     requestAnimationFrame(()=>setTimeout(()=>{
-      try{pin({massing:d.massing,seed:d.seed,...(d.planSeed!==undefined?{planSeed:d.planSeed}:{})});navigate('/workspace/plan')}
+      try{const selected=pin({massing:d.massing,seed:d.seed,...(d.planSeed!==undefined?{planSeed:d.planSeed}:{})})
+        const seed=selected.villaDesignDNA?.seed ?? selected.design.dna.seed
+        const {brief}=useStudio.getState()
+        const plan=selected.design
+        const finished={...plan,model:{...plan.model,brief:{...plan.model.brief,
+          finish:brief.finish,specs:brief.specs,facadeDesign:automaticFacadeDesign(seed,brief.facadeDesign)}}}
+        void useBlender.getState().ensureForPlan(finished,seed).catch(error=>console.warn('Background villa preparation failed',error))
+        navigate('/workspace/plan')}
       catch(error){setSelectionError(error instanceof Error?error.message:'This direction could not be opened. Please try again.')}
       finally{setSelecting(null)}
     },0))
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6 py-8 md:px-10">
+    <div className="mx-auto max-w-[1400px] px-4 py-5 md:px-10 md:py-8">
       <WorkspaceTabs />
 
-      <div className="mt-6 max-w-2xl">
+      <div className="max-w-2xl md:mt-6">
         <h1 className="font-display text-[clamp(1.8rem,3.5vw,2.6rem)]">{translateUi("Choose a design direction")}</h1>
       </div>
 
@@ -121,7 +138,7 @@ export function Directions() {
       {generationNotice&&directions.length===4&&<VillaGenerationNotice/>}
       {shortlisted.length === 2 && <DirectionComparison options={[shortlisted[0], shortlisted[1]]} />}
       {shortlisted.length === 1 && <p role="status" className="mt-4 text-sm text-ink-dim">Select a second direction to compare.</p>}
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="mt-5 grid gap-5 md:mt-8 md:gap-6 lg:grid-cols-2">
         {directions.map((d) => {
           const isPinned = pinned?.massing === d.massing && pinned?.seed === d.seed && pinned?.planSeed === d.planSeed
           return (
@@ -132,7 +149,7 @@ export function Directions() {
                 isPinned ? 'border-accent' : 'border-line',
               )}
             >
-              <div className="flex items-start justify-between gap-4 border-b border-line p-5">
+              <div className="flex items-start justify-between gap-3 border-b border-line p-4 md:gap-4 md:p-5">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="font-display text-xl">{translateUi(d.label)}</h2>
@@ -152,6 +169,8 @@ export function Directions() {
                 </div>
               </div>
 
+              <DirectionRender plan={d.design} planId={d.buildingModel.planId} seed={d.seed} label={d.label}
+                elements={d.facadeModel.features.map((f) => FEATURE_LABEL[f.type] ?? f.type.replaceAll('_', ' ').toLowerCase())} />
               <DirectionPlanPreview design={d.design} label={d.label} />
               <label className="flex min-h-11 items-center gap-2 border-b border-line px-5 text-sm">
                 <input type="checkbox" aria-label={`Compare ${d.label}`} checked={shortlisted.some(option => option.design.id === d.design.id)}
@@ -163,9 +182,6 @@ export function Directions() {
                   }}/>
                 Compare this direction
               </label>
-              <DirectionRender plan={d.design} planId={d.buildingModel.planId} seed={d.seed} label={d.label}
-                elements={d.facadeModel.features.map((f) => FEATURE_LABEL[f.type] ?? f.type.replaceAll('_', ' ').toLowerCase())} />
-
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 p-5 font-mono text-[0.7rem] uppercase tracking-[0.08em]">
                 <span className={d.report.hardChecksPass ? 'text-ok' : 'text-bad'}>
                   {translateUi(d.report.hardChecksPass ? '● Hard checks pass' : '● Hard checks fail')}

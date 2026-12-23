@@ -1,3 +1,5 @@
+import { shareOrSaveBlob } from '../export/fileSaver.ts'
+
 /** Export the current rendered sheet, including its selected theme and layers. */
 export function sheetSvg(svg: SVGSVGElement): string {
   const copy = svg.cloneNode(true) as SVGSVGElement
@@ -31,6 +33,6 @@ export async function downloadSheetPdf(svg: SVGSVGElement, name: string) {
     const scale = Math.min(w / canvas.width, h / canvas.height)
     pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 10 + (w - canvas.width * scale) / 2,
       10 + (h - canvas.height * scale) / 2, canvas.width * scale, canvas.height * scale)
-    pdf.save(`${name}.pdf`)
+    await shareOrSaveBlob(pdf.output('blob'), `${name}.pdf`)
   } finally { URL.revokeObjectURL(url) }
 }

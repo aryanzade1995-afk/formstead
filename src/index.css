@@ -7,6 +7,27 @@
 .space-validation-dots { animation:space-validation-dots 1.4s ease-in-out infinite }
 .brief-step-enter { animation:brief-step-enter .16s ease-out }
 .brief-step-content { overflow-anchor:none }
+
+@media (max-width: 767px) {
+  .mobile-workspace {
+    --workspace-tabs-height: calc(57px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--workspace-tabs-height);
+  }
+
+  .mobile-workspace-tabs {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .mobile-workspace-more {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (pointer: coarse) {
+    .mobile-workspace:has(main :is(input:not([type]), input[type='text'], input[type='number'], input[type='search'], input[type='email'], input[type='password'], textarea):focus) :is(.mobile-workspace-tabs, .mobile-brief-actions) {
+      display: none;
+    }
+  }
+}
 @media (prefers-reduced-motion:reduce) {
  .space-validation-scan,.space-validation-dots,.brief-step-enter { animation:none }
 }
@@ -209,6 +230,7 @@ html:lang(hi) .uppercase, html:lang(mr) .uppercase { letter-spacing: normal; }
   position: relative;
   transition: border-color 240ms ease, box-shadow 240ms ease;
 }
+.house-viewer[data-expanded] { position: fixed; }
 .house-preview { overflow: hidden; }
 .house-preview img { transition: transform 600ms cubic-bezier(.2,.7,.2,1), filter 400ms ease; }
 .house-preview:focus-within, .house-viewer:focus-within {

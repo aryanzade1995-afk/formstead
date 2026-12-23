@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, createReadStream, statSync } from 'node:fs'
 import { mkdir, writeFile, readFile, stat } from 'node:fs/promises'
 import { resolve, basename, extname } from 'node:path'
-import { PROJECT_ROOT, localBlenderInstalled, resolveRemoteBlenderUrl } from './blender-process.mjs'
+import { PROJECT_ROOT, localBlenderInstalled, resolveRemoteBlenderUrl, villaRemoteBlender } from './blender-process.mjs'
 import { runDirectionImageJob } from './direction-image-runner.mjs'
 import { persistVillaJobToStorage, downloadArtifactBytes, storageConfigured } from './villa-storage.mjs'
 import { prepareSolarReplay } from './solar-replay.mjs'
@@ -35,7 +35,7 @@ const publicJob = (job) => {
       quality:job.directionImage.quality,finishSignature:job.directionImage.finishSignature,url:`/api/villas/${job.id}/preview/hero`} }
 }
 async function execute(job) {
-  if (job.mode === 'direction-image' && resolveRemoteBlenderUrl()) {
+  if (job.mode === 'direction-image' && (process.env.BLENDER_VILLA_REMOTE_URL?.trim() || resolveRemoteBlenderUrl())) {
     job.status = 'generating'
     job.phase = 'Checking architecture'
     job.progress = 3
@@ -132,6 +132,15 @@ export async function handleVillaRequest(req, res, readJson) {
       const supported = Number(process.versions.node.split('.')[0]) >= 24
       if (!supported) {
         json(res, 200, { available: false, note: 'Blender generation requires Node.js 24 or newer' })
+        return true
+      }
+      try {
+        if (villaRemoteBlender()) {
+          json(res, 200, { available: true, note: 'Private Hugging Face Space configured for villa renders' })
+          return true
+        }
+      } catch (error) {
+        json(res, 200, { available: false, note: error.message })
         return true
       }
       if (localBlenderInstalled()) {

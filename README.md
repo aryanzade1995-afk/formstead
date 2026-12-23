@@ -50,6 +50,20 @@ npm start        # normally http://localhost:8787
 separately. [`vite.config.ts`](vite.config.ts) proxies `/api` to the Node server.
 [`scripts/dev.mjs`](scripts/dev.mjs) starts both together.
 
+## Android test build
+
+With JDK 21 and Android SDK Platform 36 available, run `npm run android:sync`.
+From `android/`, run `gradlew.bat :app:assembleDebug` on Windows or
+`./gradlew :app:assembleDebug` on macOS/Linux. The signed test APK is written to
+`android/app/build/outputs/apk/debug/app-debug.apk`.
+
+The Android app uses the same backend and Blender render settings as the web
+workspace. To run it over USB, start the backend with
+`RENDER_PROXY_HOST=127.0.0.1` and run `adb reverse tcp:8787 tcp:8787` after
+authorizing USB debugging. Set `FORMSTEAD_ANDROID_USB=1` when running
+`npm run android:sync` and `:app:assembleDebug` to build the separate USB test
+APK. Open that build while the reverse tunnel and backend are running.
+
 ## What the user sees
 
 | Route | Purpose |

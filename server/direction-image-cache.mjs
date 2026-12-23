@@ -3,6 +3,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {resolve,relative} from 'node:path'
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises'
 import {PROJECT_ROOT} from './blender-process.mjs'
+import { directionRenderOptions } from './direction-render-profile.mjs'
 
 let revision
 function renderRevision(){
@@ -21,7 +22,9 @@ function renderRevision(){
 }
 const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])):value
 export function directionImageKey(request,sourceRevision=renderRevision()){
- return createHash('sha256').update(JSON.stringify(stable({plan:request.plan,seed:request.seed,quality:request.quality,sourceRevision}))).digest('hex')
+ const options = directionRenderOptions(request)
+ const villaRenderer = (process.env.BLENDER_VILLA_REMOTE_URL || '').trim()
+ return createHash('sha256').update(JSON.stringify(stable({plan:request.plan,seed:request.seed,quality:request.quality,sourceRevision,options,villaRenderer}))).digest('hex')
 }
 export async function readDirectionImageCache(root,key){
  try{

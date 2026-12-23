@@ -20,9 +20,10 @@ const CAMERA = { position: [20, 14, -25] as [
     number
 ] = [1, 1.5];
 const MassingRaytracer=lazy(()=>import('./MassingRaytracer.tsx'))
-export const AcceptedVillaModel = memo(function AcceptedVillaModel({ url, fit = true, style, technicalXray = false, separateRoofTanks = false, gardenShade=false, replaceParkedCars=false, facadeDesign=false, exteriorPalette }: {
+export const AcceptedVillaModel = memo(function AcceptedVillaModel({ url, fit = true, inspectionFloors, style, technicalXray = false, separateRoofTanks = false, gardenShade=false, replaceParkedCars=false, facadeDesign=false, exteriorPalette, onReady }: {
     url: string;
     fit?: boolean;
+    inspectionFloors?: {elevationMm:number;heightMm:number}[];
     style?: ReferenceGeometry['style'];
     technicalXray?: boolean;
     separateRoofTanks?: boolean;
@@ -30,6 +31,7 @@ export const AcceptedVillaModel = memo(function AcceptedVillaModel({ url, fit = 
     replaceParkedCars?: boolean;
     facadeDesign?: boolean;
     exteriorPalette?:FacadeDesign['exteriorPalette'];
+    onReady?: (url: string) => void;
 }) {
     const gltf = useGLTF(url), anisotropy = useThree(s => s.gl.capabilities.getMaxAnisotropy());
     const { scene, owned } = useMemo(() => {
@@ -38,7 +40,7 @@ export const AcceptedVillaModel = memo(function AcceptedVillaModel({ url, fit = 
             for (const m of Array.isArray(o.material) ? o.material : [o.material])
                 if (o.userData.material_role)
                     roles.set(m, o.userData.material_role); });
-        const scene = prepareVillaScene(gltf.scene, anisotropy, separateRoofTanks, gardenShade,replaceParkedCars,facadeDesign,exteriorPalette), owned: Material[] = [], cache = new Map<Material, Material>();
+        const scene = prepareVillaScene(gltf.scene, anisotropy, separateRoofTanks, gardenShade,replaceParkedCars,facadeDesign,exteriorPalette,inspectionFloors), owned: Material[] = [], cache = new Map<Material, Material>();
         if (style)
             scene.traverse(o => { if (!(o instanceof Mesh))
                 return; const convert = (m: Material) => { const look = style[roles.get(m) ?? '']; if (!look || !(m instanceof MeshStandardMaterial))
@@ -55,19 +57,22 @@ export const AcceptedVillaModel = memo(function AcceptedVillaModel({ url, fit = 
                 owned.push(v);
             } return v; }; o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material); });
         return { scene, owned };
-    }, [gltf.scene, anisotropy, style, separateRoofTanks, gardenShade,replaceParkedCars,facadeDesign,exteriorPalette]);
+    }, [gltf.scene, anisotropy, style, separateRoofTanks, gardenShade,replaceParkedCars,facadeDesign,exteriorPalette,inspectionFloors]);
     useEffect(() => () => owned.forEach(m => m.dispose()), [owned]);
+    useEffect(() => { onReady?.(url) }, [onReady, url]);
     const invalidate = useThree(s=>s.invalidate)
     useLayoutEffect(()=>{if(!technicalXray){invalidate();return}const restore=ghostWaterArchitecture(scene);invalidate();return()=>{restore();invalidate()}},[scene,technicalXray,invalidate]);
     return <><primitive object={scene} dispose={null}/>{fit && <FitAcceptedVilla scene={scene}/>}</>;
 });
 class ModelBoundary extends Component<{
     children: ReactNode;
+    onError?: () => void;
 }, {
     failed: boolean;
 }> {
     state = { failed: false };
     static getDerivedStateFromError() { return { failed: true }; }
+    componentDidCatch() { this.props.onError?.(); }
     render() { return this.state.failed ? <p role="alert" className="p-6 text-sm text-ink-dim">The 3D model could not load. Your original design and downloads are retained.</p> : this.props.children; }
 }
 /** Shared villa canvas for existing Massing and Reference Reconstruction. */
@@ -76,11 +81,13 @@ function StudioBackground(){
     useEffect(()=>()=>texture.dispose(),[texture])
     return <primitive object={texture} attach="background"/>
 }
-export function VillaSceneCanvas({ children, onCreated, realistic=false,golden=false, background='studio',raytrace,dynamicShadows=false,massingSpan,sceneRevision,onMetrics }: {
+export function VillaSceneCanvas({ children, onCreated, onError, realistic=false,golden=false, sun, background='studio',raytrace,dynamicShadows=false,massingSpan,sceneRevision,onMetrics }: {
     children: ReactNode;
     onCreated?: (state: RootState) => void;
+    onError?: () => void;
     realistic?: boolean;
     golden?: boolean;
+    sun?: ReturnType<typeof import('@/lib/three/sitePreview.ts').siteLight>;
     dynamicShadows?:boolean;
     massingSpan?: number;
     sceneRevision?: string;
@@ -88,9 +95,10 @@ export function VillaSceneCanvas({ children, onCreated, realistic=false,golden=f
     background?: 'studio' | 'white';
     raytrace?:{revision:string;quality:RaytraceQuality;onStatus:(status:RaytraceStatus)=>void};
 }) {
-    return <ModelBoundary><Canvas frameloop="demand" shadows dpr={DPR} gl={GL} camera={CAMERA} onCreated={state=>{state.gl.toneMapping=realistic?AgXToneMapping:ACESFilmicToneMapping;state.gl.toneMappingExposure=1;state.gl.outputColorSpace=SRGBColorSpace;state.gl.shadowMap.type=PCFShadowMap;onCreated?.(state)}}>
+    const dpr = window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches ? 1 : DPR
+    return <ModelBoundary onError={onError}><Canvas frameloop="demand" shadows dpr={dpr} gl={GL} camera={CAMERA} onCreated={state=>{state.gl.toneMapping=realistic?AgXToneMapping:ACESFilmicToneMapping;state.gl.toneMappingExposure=1;state.gl.outputColorSpace=SRGBColorSpace;state.gl.shadowMap.type=PCFShadowMap;onCreated?.(state)}}>
  {!realistic&&(background==='white'?<color attach="background" args={['#ffffff']}/>:<StudioBackground/>)}<hemisphereLight args={['#e5efff','#b4a18b',realistic?.08:.65]}/>
- <directionalLight color={golden?'#ffd19c':'#fff2df'} position={golden?[35,12,-25]:[14, 24, -16]} intensity={realistic?(golden?1.2:2):(golden?2:2.5)} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-45} shadow-camera-right={45} shadow-camera-top={45} shadow-camera-bottom={-45} shadow-camera-far={150} shadow-bias={-.0002} shadow-normalBias={.025}/>
+ <directionalLight color={sun?.color ?? (golden?'#ffd19c':'#fff2df')} position={sun?.position ?? (golden?[35,12,-25]:[14, 24, -16])} intensity={sun?.sun ?? (realistic?(golden?1.2:2):(golden?2:2.5))} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-45} shadow-camera-right={45} shadow-camera-top={45} shadow-camera-bottom={-45} shadow-camera-far={150} shadow-bias={-.0002} shadow-normalBias={.025}/>
  <directionalLight color="#dce8ff" position={[-18,10,12]} intensity={realistic?.1:.65}/>
  <Suspense fallback={null}>{!realistic&&<StudioReflections />}{children}</Suspense><OrbitControls makeDefault minPolarAngle={0} maxPolarAngle={Math.PI / 2}
    {...(massingSpan ? { ...MASSING_ORBIT_MOTION, minDistance: Math.max(1, massingSpan * 0.12), maxDistance: Math.max(75, massingSpan * 4) } : {})}/>

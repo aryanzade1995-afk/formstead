@@ -102,9 +102,9 @@ export function Massing() {
   const cutMax = Math.ceil(Math.max(design.heightM, ...[0,...(doll?.floors.map(f => f.baseY + 2) ?? [])]))
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6 py-8 md:px-10">
+    <div className="mx-auto max-w-[1400px] px-4 py-4 md:px-10 md:py-8">
       <WorkspaceTabs />
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 md:mt-5 md:gap-4">
         <div>
           <h1 className="font-display text-2xl">{translateUi(mode === 'furnished' ? 'Furnished · ' : '3D massing · ')}{result.model.brief.project.name}</h1>
           <Link to="/workspace/plan#reference-facade" className="mt-2 mr-2 inline-flex border border-line px-4 py-2 text-sm hover:bg-bg-inset">Reference facade</Link>

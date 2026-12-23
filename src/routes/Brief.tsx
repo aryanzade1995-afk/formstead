@@ -2,12 +2,11 @@ import { translate as translateUi, useLanguage } from '@/lib/i18n/index.ts'
 import { HouseIdeaPreview } from './brief/HouseIdeaPreview.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, RotateCcw, Sparkles } from 'lucide-react'
 import { BRIEF_STEPS } from '@/lib/model/brief.ts'
 import { useStudio } from '@/state/studio.ts'
 import { Button } from '@/components/ui/Button.tsx'
 import { cx } from '@/lib/cx.ts'
-import { useConceptProgress } from '@/state/directionsWorkerClient.ts'
 import { CAPACITY_GUIDANCE } from '@/lib/engine/planner/fit.ts'
 import { useBriefValidation } from '@/state/briefValidation.ts'
 import { FitMeter } from '@/routes/brief/FitMeter.tsx'
@@ -108,8 +107,6 @@ export function Brief() {
       setFormError(null)
       // A fresh brief leaves any Existing Structure Mode project behind.
       useStudio.getState().clearExisting()
-      if (useStudio.getState().directions === null)
-        useConceptProgress.setState({active:true,error:undefined,value:0,label:'Preparing your brief',plans:[],sourceBrief:undefined})
       void useStudio.getState().exploreInBackground()
       navigate('/workspace/directions')
     } else {
@@ -123,14 +120,25 @@ export function Brief() {
   }
 
   return (
-    <div style={{ "--brief-rail-height": `${railHeight}px` } as CSSProperties}>
+    <div className="pb-16 md:pb-0" style={{ "--brief-rail-height": `${railHeight}px` } as CSSProperties}>
       {briefChoiceIssue && <p role="status" className="mx-auto max-w-[1400px] px-6 py-3 text-sm text-ink-dim md:px-10">{translateUi(briefChoiceIssue)}</p>}
       {/* wizard rail */}
       <div ref={rail} className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-3 px-6 py-3 md:px-10">
-          <span className="label text-accent">{translateUi("Guided Residential Brief")}</span>
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-3 px-4 py-2 md:px-10 md:py-3">
+          <span className="label hidden text-accent md:inline">{translateUi("Guided Residential Brief")}</span>
 
-          <div className="order-3 flex w-full items-center gap-1 overflow-x-auto md:order-2 md:w-auto md:flex-1 md:justify-center">
+          <label className="relative min-w-0 flex-1 md:hidden">
+            <span className="sr-only">{translateUi('Brief step')}</span>
+            <select value={step} onChange={event => setStep(Number(event.target.value))}
+              className="min-h-11 w-full appearance-none border border-line bg-bg-raised px-3 pr-9 text-sm text-ink">
+              {BRIEF_STEPS.map((item, index) => <option key={item.key} value={index}>
+                {translateUi(index + 1)}/{translateUi(BRIEF_STEPS.length)} · {translateUi(item.label)}
+              </option>)}
+            </select>
+            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-3.5" aria-hidden />
+          </label>
+
+          <div className="order-2 hidden flex-1 items-center gap-1 overflow-x-auto md:flex lg:justify-center">
             {BRIEF_STEPS.map((s, i) => (
               <button
                 key={s.key}
@@ -159,11 +167,11 @@ export function Brief() {
                 reset()
                 setStep(0)
               }}
-              className="inline-flex items-center gap-1.5 font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ink-dim hover:text-ink"
+              className="inline-flex min-h-11 items-center gap-1.5 px-2 font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ink-dim hover:text-ink md:min-h-0 md:px-0"
             >
               <RotateCcw size={12} />
               {translateUi("Reset")}</button>
-            <Button size="sm" onClick={next} disabled={last && (checking || !fit?.fits)}>
+            <span className="hidden md:inline-flex"><Button size="sm" onClick={next} disabled={last && (checking || !fit?.fits)}>
               {last ? (
                 <>
                   {translateUi("Generate concept")}<Sparkles size={13} />
@@ -173,17 +181,17 @@ export function Brief() {
                   {translateUi("Confirm & continue")}<ArrowRight size={13} />
                 </>
               )}
-            </Button>
+            </Button></span>
           </div>
         </div>
       </div>
 
       {/* step body */}
-      <div className="mx-auto max-w-[1400px] px-6 py-12 md:px-10 md:py-16">
-        <FitMeter validation={validation} visible={step!==0}/>
+      <div className="mx-auto max-w-[1400px] px-4 py-6 md:px-10 md:py-16">
         {formError && <p role="alert" className="mb-6 border-l-2 border-bad bg-bad/5 px-4 py-3 text-sm text-bad">{translateUi(formError)}</p>}
-        <p className="label">{translateUi("Step ")}{translateUi(step + 1)} {translateUi(" of ")}{translateUi(BRIEF_STEPS.length)}</p>
-        <h1 className="mt-3 font-display text-[clamp(2rem,4vw,3rem)]">{translateUi(title)}</h1>
+        <p className="label hidden md:block">{translateUi("Step ")}{translateUi(step + 1)} {translateUi(" of ")}{translateUi(BRIEF_STEPS.length)}</p>
+        <h1 className="font-display text-[clamp(1.8rem,4vw,3rem)] leading-tight md:mt-3">{translateUi(title)}</h1>
+        <FitMeter validation={validation} visible={step!==0}/>
 
         {subs && (
           <div className="mt-6 flex gap-1 overflow-x-auto border-b border-line pb-px">
@@ -207,10 +215,10 @@ export function Brief() {
           </div>
         )}
 
-        <div className={cx("mt-10 brief-step-content", [4,5,7].includes(step) && "grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}><section className="order-2 min-w-0 lg:order-1">
+        <div className={cx("mt-6 brief-step-content md:mt-10", [4,5,7].includes(step) && "grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}><section className="order-2 min-w-0 lg:order-1">
           <div key={`${step}:${sub}`} className="brief-step-enter"><Body /></div>
 
-        <div className="mt-14 flex items-center justify-between border-t border-line pt-6">
+        <div className="mt-14 hidden items-center justify-between border-t border-line pt-6 md:flex">
           <button
             type="button"
             onClick={back}
@@ -233,6 +241,12 @@ export function Brief() {
         </div>
         </section>{[5,7].includes(step) && <div className="order-1 z-[5] min-w-0 self-start lg:sticky lg:top-[calc(var(--brief-rail-height)+16px)] lg:order-2">{step === 5 ? <HouseIdeaPreview /> : null}</div>}
         </div>
+      </div>
+      <div className="mobile-brief-actions fixed inset-x-0 bottom-[var(--workspace-tabs-height)] z-30 flex items-center gap-3 border-t border-line bg-bg px-4 py-2 md:hidden">
+        {!atStart && <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-2 px-2 text-sm text-ink-dim"><ArrowLeft size={16} />{translateUi('Back')}</button>}
+        <Button className="min-h-11 flex-1 justify-center" onClick={next} disabled={last && (checking || !fit?.fits)}>
+          {translateUi(last ? 'Generate concept' : 'Confirm & continue')}{last ? <Sparkles size={15} /> : <ArrowRight size={15} />}
+        </Button>
       </div>
     </div>
   )

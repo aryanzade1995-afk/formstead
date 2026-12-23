@@ -2,7 +2,7 @@
  * 3D WebGL / Canvas / GLTF capture and export helpers.
  */
 import type { Object3D } from 'three'
-import { saveBlob, saveDataUrl, downloadUrl } from './fileSaver.ts'
+import { shareOrSaveBlob, downloadUrl } from './fileSaver.ts'
 
 export async function captureCanvasPng(
   canvas: HTMLCanvasElement,
@@ -18,25 +18,16 @@ export async function captureCanvasPng(
   exportCanvas.width = width
   exportCanvas.height = height
   const ctx = exportCanvas.getContext('2d')
-  if (ctx) {
-    if (options.background) {
-      ctx.fillStyle = options.background
-      ctx.fillRect(0, 0, width, height)
-    }
-    ctx.drawImage(canvas, 0, 0)
-    await new Promise<void>((resolve) => {
-      exportCanvas.toBlob((blob) => {
-        if (blob) {
-          saveBlob(blob, targetName)
-        } else {
-          saveDataUrl(exportCanvas.toDataURL('image/png'), targetName)
-        }
-        resolve()
-      }, 'image/png')
-    })
-  } else {
-    saveDataUrl(canvas.toDataURL('image/png'), targetName)
+  if (ctx && options.background) {
+    ctx.fillStyle = options.background
+    ctx.fillRect(0, 0, width, height)
   }
+  ctx?.drawImage(canvas, 0, 0)
+  const source = ctx ? exportCanvas : canvas
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    source.toBlob(value => value ? resolve(value) : reject(new Error('Could not capture the 3D view')), 'image/png')
+  })
+  await shareOrSaveBlob(blob, targetName)
 }
 
 export async function exportThreeSceneToGlb(
@@ -58,11 +49,11 @@ export async function exportThreeSceneToGlb(
   const targetName = filename.endsWith('.glb') ? filename : `${filename}.glb`
   if (result instanceof ArrayBuffer) {
     const blob = new Blob([result], { type: 'model/gltf-binary' })
-    saveBlob(blob, targetName)
+    await shareOrSaveBlob(blob, targetName)
   } else {
     const json = JSON.stringify(result, null, 2)
     const blob = new Blob([json], { type: 'application/json' })
-    saveBlob(blob, filename.endsWith('.gltf') ? filename : `${filename}.gltf`)
+    await shareOrSaveBlob(blob, filename.endsWith('.gltf') ? filename : `${filename}.gltf`)
   }
 }
 

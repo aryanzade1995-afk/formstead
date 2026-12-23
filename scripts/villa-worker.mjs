@@ -12,7 +12,7 @@ import { makeRng } from '../src/lib/engine/massing/rng.ts'
 import { fingerprintRecord, parseFingerprintHistory } from '../src/lib/engine/fingerprint/VillaShapeFingerprint.ts'
 import { evaluateVillaFingerprint } from '../src/lib/engine/fingerprint/VillaDiversityGate.ts'
 import { evaluateRealizedVilla, productionDiversityPolicy, validRealizedShape } from '../server/villa-shape.mjs'
-import { PROJECT_ROOT, resolveRemoteBlenderUrl, runBlender } from '../server/blender-process.mjs'
+import { PROJECT_ROOT, resolveRemoteBlenderUrl, runBlender, villaRemoteBlender } from '../server/blender-process.mjs'
 import { readModernUsage, modernCandidateSeeds, alreadyBuiltModernDesign, alreadyBuiltModernMesh, modernRealizedHash, recordModernDesign, classifyModernCandidateFailure } from '../server/modern-villa-library.mjs'
 import { styleFamilyPool } from '../src/lib/engine/facade/architecturalFamilies.ts'
 
@@ -115,7 +115,8 @@ async function generateVilla(request) {
       limits: { ...policy.limits, maxSameMassingFamily: 10, maxSameRoofline: 10 } } : policy
   }
   // A remote invocation cannot reopen the worker’s temporary prepared scene.
-  const renderInOnePass = request.exact === true && Boolean(resolveRemoteBlenderUrl())
+  const exteriorVilla = request.exact === true
+  const renderInOnePass = exteriorVilla && Boolean(villaRemoteBlender() || resolveRemoteBlenderUrl())
   const finish = async (candidate, decision) => {
     const {payload,stage,name,options,seed} = candidate
     if (modernUsage && !request.exact && alreadyBuiltModernDesign(modernUsage, payload)) throw new Error('Modern design already used')
@@ -178,7 +179,11 @@ async function generateVilla(request) {
     const work = p.error ? Promise.resolve({ error: p.error }) : (async () => {
       await mkdir(stage, { recursive: true })
       await writeFile(input, JSON.stringify(p.payload))
-      await runBlender([...options, renderInOnePass ? '--render-all' : '--prepare'], resolve(stage, 'blender.log'), undefined, prepareThreads, stopSpare.signal)
+      await runBlender(
+        [...options, renderInOnePass ? '--render-all' : '--prepare'],
+        resolve(stage, 'blender.log'), undefined, prepareThreads, stopSpare.signal,
+        undefined, undefined, { exteriorVilla },
+      )
       return { manifest: JSON.parse(await readFile(resolve(stage, name + '.json'), 'utf8')), stage, name, options }
     })().catch(async (error) => ({ error: modern
       ? classifyModernCandidateFailure(error, await readFile(resolve(stage, 'blender.log'), 'utf8').catch(() => ''))
@@ -241,7 +246,7 @@ async function generateVilla(request) {
 
 try {
   const request = JSON.parse(await readFile(resolve(directory, 'request.json'), 'utf8'))
-  if (!await refreshFacade(request)) await generateVilla(request)
+  if ((request.exact && villaRemoteBlender()) || !await refreshFacade(request)) await generateVilla(request)
 } catch (error) {
   await emit({ status: 'failed', phase: 'Generation stopped', error: error.message })
   process.exitCode = 1

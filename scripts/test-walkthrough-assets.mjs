@@ -10,7 +10,7 @@ import { generate } from '../src/lib/engine/generate.ts'
 import { validate } from '../src/lib/rules/index.ts'
 import { createBuildingModel } from '../src/lib/engine/buildingModel.ts'
 import { buildWalkthroughScene } from '../src/lib/walkthrough/scene.ts'
-import { prepareWalkthroughGeometry, materialDomains } from '../src/lib/walkthrough/delivery.ts'
+import { prepareWalkthroughGeometry, materialDomains, WALKTHROUGH_APPEARANCE_VERSION } from '../src/lib/walkthrough/delivery.ts'
 import { prepareWalkthroughRequest, createWalkthroughService, inspectWalkthroughGlb, resolveWalkthroughImages } from '../server/walkthrough-assets.mjs'
 import { blenderExecutable } from '../server/blender-process.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -122,7 +122,18 @@ test('real Blender: complete optimized GLBs load in Three, preserve source geome
   // The Node loader test strips embedded images only (Node has no ImageBitmap).
   // Browser verification loads the original binary with its actual textures.
   const withoutImages = structuredClone(inspected.doc)
-  for (const m of withoutImages.materials ?? []) if (m.pbrMetallicRoughness) delete m.pbrMetallicRoughness.baseColorTexture
+  // Imported furniture can also bind normal, roughness and extension maps.
+  // Remove all image references only in the Node geometry-check copy.
+  function stripMaps(value) {
+    if (!value || typeof value !== 'object') return
+    for (const [key, child] of Object.entries(value)) {
+      if (key.endsWith('Texture') && Number.isInteger(child?.index)) delete value[key]
+      else stripMaps(child)
+    }
+  }
+  stripMaps(withoutImages.materials)
+  const fans = inspected.doc.nodes.filter(n => n.extras?.interiorModel === 'fan' && n.mesh != null)
+  if (fans.length > 1) assert.ok(new Set(fans.map(n => n.mesh)).size < fans.length, 'matching fan instances share geometry')
   delete withoutImages.images; delete withoutImages.textures; delete withoutImages.samplers
   const jsonBytes = Buffer.from(JSON.stringify(withoutImages)), jsonPadded = Buffer.concat([jsonBytes, Buffer.alloc((4 - jsonBytes.length % 4) % 4, 32)])
   const originalJsonLength = bytes.readUInt32LE(12), bin = bytes.subarray(20 + originalJsonLength)
@@ -131,12 +142,14 @@ test('real Blender: complete optimized GLBs load in Three, preserve source geome
   const loaded = await new Promise((ok, no) => new GLTFLoader().parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', ok, no))
   loaded.scene.updateMatrixWorld(true)
   const bounds = new Box3().setFromObject(loaded.scene)
-  assert.ok(bounds.min.y >= -.5 && bounds.max.y > 6)
+  // The canonical foundation can extend below the old -0.5 m cutoff.
+  const sourceBottom = Math.min(...scene.surfaces.map(face => Math.min(...face.vertices.map(v => v[1]))))
+  assert.ok(Math.abs(bounds.min.y - sourceBottom) < .001 && bounds.max.y > 6)
   assert.ok(bounds.min.z < -5 && bounds.max.z <= .5, 'global plan y maps to negative world z')
   const metadata = JSON.parse(await readFile(resolve(dir, 'metadata.json'), 'utf8'))
-  assert.equal(metadata.appearanceVersion, 'room-finishes-v2')
+  assert.equal(metadata.appearanceVersion, WALKTHROUGH_APPEARANCE_VERSION)
   assert.equal(metadata.floors.length, building.floors.length)
-  assert.equal(metadata.openings.length, building.doors.length + building.windows.length)
+  assert.deepEqual(metadata.openings.map(o=>o.id).sort(), scene.openings.map(o=>o.id).sort(), 'all walkthrough openings including roof access survive export')
   assert.ok(metadata.surfaces.length >= scene.surfaces.length)
   const meshIds = new Set()
   const positions = new Map(metadata.surfaces.map(f => [f.id, f.vertices]))

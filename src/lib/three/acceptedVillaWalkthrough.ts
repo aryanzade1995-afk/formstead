@@ -132,17 +132,23 @@ export function acceptedVillaDoors(scene: Group, openings: SceneOpening[], rooms
       // opened door leaves an invisible-looking solid finish across the exit.
       let members = parts.filter(p => (group.suffix !== 'surface' || p.userData.opening_operation === 'surface-sliding-door') && (group.names.some(name => [p.name, p.userData.finish_parent].some(part => typeof part === 'string' && (name.endsWith('_') ? part.startsWith(name) : part === name))) ||
         group.suffix === 'single' && opening.emergencyExit && p.name.startsWith('EmergencyDoor_ReleaseBar')))
-      if (!members.length) continue
-      const box = new Box3(); members.forEach(p => box.expandByObject(p))
+      // Old hardware protrudes beyond the panel and must never inflate its bounds.
+      members = members.filter(part => {
+        const name = part.userData.finish_parent ?? part.name
+        if (!/_(Handle|Knob|Pull)(_|$)/i.test(name.slice(name.indexOf(source) + source.length))) return true
+        part.visible = false
+        return false
+      })
+      const box = new Box3()
+      for (const part of members) {
+        if (!part.name.startsWith('EmergencyDoor_ReleaseBar')) box.expandByObject(part)
+      }
       if (box.isEmpty()) continue
       const id = `${opening.id}:${group.suffix}`
-      const motion=wallSideDoorSwing(opening,rooms)
-      const hinge=group.suffix==='single'?motion.hinge:group.hinge
-      const oldHandles=members.filter(p=>/handle|knob/i.test(p.name))
-      oldHandles.forEach(p=>{p.visible=false})
-      members=members.filter(p=>!oldHandles.includes(p))
-      const existing=scene.getObjectByName(`Walkthrough_Knobs_${id}`) as Mesh|undefined
-      members.push(existing??addDoorKnobs(scene,box,opening.orient==='h',hinge,id))
+      const motion = wallSideDoorSwing(opening, rooms)
+      const hinge = group.suffix === 'single' ? motion.hinge : group.hinge
+      const existing = scene.getObjectByName(`Walkthrough_Knobs_${id}`) as Mesh | undefined
+      members.push(existing ?? addDoorKnobs(scene, box, opening.orient === 'h', hinge, id, group.operation === 'sliding'))
       members.forEach(p => { p.userData.walkthroughDoorId = id })
       const fixed = new Box3()
       if (group.operation === 'sliding') parts.filter(p => p.name.startsWith(`Door_${source}_SlidingRight_`)).forEach(p => fixed.expandByObject(p))

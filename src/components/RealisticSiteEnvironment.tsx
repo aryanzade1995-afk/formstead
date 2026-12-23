@@ -6,6 +6,8 @@ import {Box3,Group,Mesh,MeshStandardMaterial,MeshPhysicalMaterial,Vector3,Perspe
 import type { Material } from 'three'
 import type {OrbitControls as Orbit} from 'three-stdlib'
 import type {BuildingModel} from '@/lib/engine/buildingModel.ts'
+import {Rain} from './SitePreviewTools.tsx'
+import {siteLight,type SitePreview} from '@/lib/three/sitePreview.ts'
 import {siteContext} from '@/lib/three/siteContext.ts'
 import {trafficPose} from '@/lib/three/vehicleGeometry.ts'
 import {PHOTO_ENVIRONMENTS,PHOTO_MAP_URLS,photoCameraPose,photoMaps,repeatPhotoMaps} from '@/lib/three/photoExterior.ts'
@@ -28,7 +30,8 @@ function prepared(source:Group,length:number,car=false,materials?:Map<string,Mat
  return wrapper
 }
 
-export default function RealisticSiteEnvironment({building,traffic,golden,onReady,house}:{building:BuildingModel;traffic:boolean;golden:boolean;onReady:()=>void;house:RefObject<Group|null>}){
+export default function RealisticSiteEnvironment({building,traffic,preview,onReady,house}:{building:BuildingModel;traffic:boolean;preview:SitePreview;onReady:()=>void;house:RefObject<Group|null>}){
+ const light=siteLight(preview), golden=light.dusk, wet=preview.weather==='Rain'
  const [fleet,tree,shrub,motionTree,motionShrub]=useGLTF([
   BASE+'ferrari-458.glb','/exterior-assets/photo/garden-tree.glb','/exterior-assets/photo/garden-shrub.glb',
   '/exterior-assets/photo/garden-tree-motion.glb','/exterior-assets/photo/garden-shrub-motion.glb',
@@ -62,10 +65,10 @@ export default function RealisticSiteEnvironment({building,traffic,golden,onRead
   })
   return [
    ...site.trees.map(([x,z],i)=>at(tree.scene,motionTree.scene,5.8+(i%3)*.65,x,z,i*1.7)),
-   ...Array.from({length:12},(_,i)=>at(tree.scene,motionTree.scene,9+(i%4)*.6,site.centerX-44+i*8,8+(i%2)*4,i*2.1)),
+   ...Array.from({length:preview.area==='Coastal'?0:12},(_,i)=>at(tree.scene,motionTree.scene,9+(i%4)*.6,site.centerX-44+i*8,8+(i%2)*4,i*2.1)),
    ...Array.from({length:8},(_,i)=>at(shrub.scene,motionShrub.scene,.6+(i%3)*.05,i<4?-.6:site.width+.6,-2-(i%4)*(site.depth-4)/3,i*1.7)),
   ]
- },[tree.scene,shrub.scene,motionTree.scene,motionShrub.scene,site])
+ },[tree.scene,shrub.scene,motionTree.scene,motionShrub.scene,site,preview.area])
  const detailedPlants=useRef<Group>(null),motionPlants=useRef<Group>(null)
  const time=useRef(0),visible=useRef(true),ready=useRef(false)
  const lastTrafficFrame=useRef(false)
@@ -116,17 +119,26 @@ export default function RealisticSiteEnvironment({building,traffic,golden,onRead
   lastTrafficFrame.current=playing
  })
  return <>
-  <fog attach="fog" args={[golden?'#d6c5ab':'#c9dce8',75,180]}/>
-  <Environment files={golden?PHOTO_ENVIRONMENTS.dusk:PHOTO_ENVIRONMENTS.day} background backgroundBlurriness={.015} environmentIntensity={golden?.45:.85} backgroundIntensity={golden?.8:.85} environmentRotation={[0,.6,0]} backgroundRotation={[0,.6,0]}/>
+  <fog attach="fog" args={[light.fog,light.range*.3,light.range]}/>
+  <Environment files={golden?PHOTO_ENVIRONMENTS.dusk:PHOTO_ENVIRONMENTS.day} background backgroundBlurriness={.015} environmentIntensity={light.ambient} backgroundIntensity={light.sky} environmentRotation={[0,light.rotation,0]} backgroundRotation={[0,light.rotation,0]}/>
   <group name="Illustrative_neighbourhood" userData={{presentation_only:true}}>
-  <mesh name="Site_terrain" rotation={[-Math.PI/2,0,0]} position={[site.centerX,site.grade-.04,-site.depth/2]} receiveShadow><planeGeometry args={[3000,3000]}/><meshStandardMaterial color="#b3bea0" map={maps['lawn-Diffuse']} normalMap={maps['lawn-nor_gl']} normalScale={[.35,.35]} roughnessMap={maps['lawn-Rough']} roughness={1}/></mesh>
-  <mesh rotation={[-Math.PI/2,0,0]} position={[site.centerX,site.grade,site.roadZ]} receiveShadow><planeGeometry args={[site.roadLength,7]}/><meshStandardMaterial color="#aaaaaa" map={maps['asphalt_01-Diffuse']} normalMap={maps['asphalt_01-nor_gl']} normalScale={[.45,.45]} roughnessMap={maps['asphalt_01-Rough']} roughness={.95}/></mesh>
+  {wet&&<Rain {...site} roof={Math.max(...building.floors.map(f=>(f.elevationMm+f.heightMm)/1000))}/>}
+  {preview.area==='Coastal'&&<>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[site.centerX,site.grade-.02,85]}><planeGeometry args={[400,156]}/><meshStandardMaterial color="#398898" roughness={.16} metalness={.32}/></mesh>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[site.centerX,site.grade-.025,4]}><planeGeometry args={[350,6]}/><meshStandardMaterial color="#e8d5a6"/></mesh>
+  </>}
+  {preview.area==='Hillside'&&Array.from({length:14},(_,i)=>
+    <mesh key={i} position={[site.centerX+Math.cos(i*.45)*(site.width/2+55),site.grade-3,-site.depth/2+Math.sin(i*.45)*(site.depth/2+55)]} scale={[24,12+9*Math.sin(i*3.8),27]}>
+      <sphereGeometry args={[1,28,18]}/><meshStandardMaterial color={i%2?'#607a58':'#748964'} roughness={1}/>
+    </mesh>)}
+  <mesh name="Site_terrain" rotation={[-Math.PI/2,0,0]} position={[site.centerX,site.grade-.04,-site.depth/2]} receiveShadow><planeGeometry args={[3000,3000]}/><meshStandardMaterial color={preview.area==='Rural'?'#abc285':preview.weather==='Summer'?'#cab988':'#b3bea0'} map={maps['lawn-Diffuse']} normalMap={maps['lawn-nor_gl']} normalScale={[.35,.35]} roughnessMap={maps['lawn-Rough']} roughness={1}/></mesh>
+  <mesh rotation={[-Math.PI/2,0,0]} position={[site.centerX,site.grade,site.roadZ]} receiveShadow><planeGeometry args={[site.roadLength,7]}/><meshStandardMaterial color={wet?'#777e86':'#aaaaaa'} map={maps['asphalt_01-Diffuse']} normalMap={maps['asphalt_01-nor_gl']} normalScale={[.45,.45]} roughnessMap={maps['asphalt_01-Rough']} roughness={wet?.23:.95}/></mesh>
   {[-1,1].map(side=><group key={side}>
    <mesh position={[site.centerX,site.grade+.035,site.roadZ+side*4.35]} receiveShadow><boxGeometry args={[site.roadLength,.07,1.7]}/><meshStandardMaterial color="#d8d3c9" map={maps['concrete_floor_02-Diffuse']} normalMap={maps['concrete_floor_02-nor_gl']} normalScale={[.3,.3]} roughnessMap={maps['concrete_floor_02-Rough']} roughness={.95}/></mesh>
    <mesh position={[site.centerX,site.grade+.075,site.roadZ+side*3.55]}><boxGeometry args={[site.roadLength,.15,.16]}/><meshStandardMaterial color="#d1cbbd" roughness={.9}/></mesh>
   </group>)}
   {Array.from({length:Math.ceil(site.roadLength/7)},(_,i)=><mesh key={i} position={[site.centerX-site.roadLength/2+i*7,site.grade+.008,site.roadZ]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[3,.12]}/><meshStandardMaterial color="#e4dfc9" roughness={.9}/></mesh>)}
-  {site.homes.map((home,i)=><group key={i} position={[home.x,site.grade,home.z]}>
+  {site.homes.filter((_,i)=>preview.area==='Urban'||(preview.area==='Rural'?i===1:i<2)).map((home,i)=><group key={i} scale={[1,preview.area==='Rural'?.62:1,1]} position={[home.x,site.grade,home.z]}>
    <mesh position={[0,home.h/2,0]} castShadow receiveShadow><boxGeometry args={[home.w,home.h,home.d]}/><meshStandardMaterial color={['#d5c8b8','#d9d6c8','#b8b5a7','#d4c3ae'][i]} normalMap={maps['painted_plaster_wall-nor_gl']} normalScale={[.2,.2]} roughnessMap={maps['painted_plaster_wall-Rough']} roughness={.9}/></mesh>
    <mesh position={[0,home.h+.08,0]} castShadow><boxGeometry args={[home.w+.35,.16,home.d+.35]}/><meshStandardMaterial color="#b2aba1" roughness={.85}/></mesh>
    {[1.4,4.1].flatMap((y,level)=>[-home.w*.28,home.w*.28].map((x,j)=><group key={`${level}-${j}`} position={[x,y,-home.d/2-.03]}><mesh><boxGeometry args={[1.65,1.25,.06]}/><meshStandardMaterial color="#34494c" roughness={.22} metalness={.25}/></mesh><mesh position={[0,.72,-.12]} castShadow><boxGeometry args={[1.9,.1,.5]}/><meshStandardMaterial color="#e3dbce" roughness={.85}/></mesh></group>))}

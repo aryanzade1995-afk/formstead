@@ -43,12 +43,13 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
   const {fit,checking,error,suggestions,source}=validation
 
   // State: expanded (popup window open) vs minimized (notification pill)
-  const [isOpen, setIsOpen] = useState(true)
+  const [isOpen, setIsOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
 
-  useEffect(()=>{if(fit&&!fit.fits)setIsOpen(true)},[fit?.fits])
+  const fits = fit?.fits
+  useEffect(()=>{if(fits === false && window.matchMedia('(min-width: 768px)').matches)setIsOpen(true)},[fits])
   if(!visible)return null
   if(checking||error||!fit)return <aside aria-label={translateUi('Plot feasibility')} aria-busy={checking}
-    className={`fixed bottom-6 right-6 z-40 border border-line-strong bg-bg-raised shadow-lg ${isOpen?'w-[calc(100vw-2rem)] max-w-[410px] overflow-hidden rounded-xl':'rounded-full px-4 py-2.5'}`}>
+    className={`mt-4 border border-line-strong bg-bg-raised md:fixed md:bottom-6 md:right-6 md:z-40 md:mt-0 md:shadow-lg ${isOpen?'max-w-[410px] overflow-hidden rounded-xl md:w-[410px]':'rounded-lg px-4 py-2.5 md:rounded-full'}`}>
     {isOpen&&<><div className="h-1.5 bg-ink-dim/30"/><div className="border-b border-line px-4 py-3"><p className="text-xs font-semibold uppercase tracking-wider text-ink-dim">{translateUi('Plot feasibility')}</p></div></>}
     <div className={isOpen?'flex min-h-[155px] items-center p-4':''}>{error?<div role="alert"><p className="text-sm text-ink-dim">{error}</p><button type="button" className="mt-3 border border-line px-3 py-2 text-xs" onClick={validation.retry}>{translateUi('Check again')}</button></div>:<SpaceValidation compact={!isOpen}/>}</div>
   </aside>
@@ -68,11 +69,11 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
   // Compact notification pill when minimized or closed
   if (!isOpen) {
     return (
-      <aside aria-label={translateUi("Fit status notification")} className="fixed bottom-6 right-6 z-50">
+      <aside aria-label={translateUi("Fit status notification")} className="mt-4 md:fixed md:bottom-6 md:right-6 md:z-50 md:mt-0">
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex items-center gap-2.5 rounded-full border border-line-strong bg-bg-raised/95 px-4 py-2.5 shadow-xl backdrop-blur-md transition-all hover:scale-105 active:scale-95 hover:border-ink cursor-pointer"
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-line-strong bg-bg-raised/95 px-3 py-2.5 text-left backdrop-blur-md transition-colors hover:border-ink md:w-auto md:rounded-full md:px-4 md:shadow-xl cursor-pointer"
           aria-label={translateUi("Expand fit notification")}
         >
           <span className="relative flex h-2.5 w-2.5">
@@ -93,7 +94,7 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
           <span className="font-mono text-[11px] text-ink-faint tnum">
             {Math.round(need)}/{Math.round(buildable)} m²
           </span>
-          <ChevronUp size={14} className="text-ink-faint ml-0.5" />
+          <ChevronUp size={14} className="ml-auto shrink-0 text-ink-faint md:ml-0.5" />
         </button>
       </aside>
     )
@@ -104,7 +105,7 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
     <aside
       role="status"
       aria-live="polite"
-      className="fixed bottom-6 right-6 z-50 w-[calc(100vw-2rem)] sm:w-[410px] max-w-[410px] overflow-hidden rounded-xl border border-line-strong bg-bg-raised/95 shadow-2xl backdrop-blur-md transition-all duration-200 animate-in fade-in slide-in-from-bottom-3"
+      className="mt-4 w-full max-w-[410px] overflow-hidden rounded-xl border border-line-strong bg-bg-raised/95 backdrop-blur-md md:fixed md:bottom-6 md:right-6 md:z-50 md:mt-0 md:w-[410px] md:shadow-2xl"
     >
       {/* Top accent line matching current fit tone */}
       <div className="h-1.5 w-full" style={{ backgroundColor: TONE[tone].bar }} />
@@ -134,7 +135,7 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
             onClick={() => setIsOpen(false)}
             aria-label={translateUi("Minimize notification")}
             title="Minimize"
-            className="rounded p-1 text-ink-faint hover:bg-bg-inset hover:text-ink transition-colors cursor-pointer"
+            className="grid size-10 place-items-center rounded p-1 text-ink-faint hover:bg-bg-inset hover:text-ink transition-colors cursor-pointer md:size-auto"
           >
             <ChevronDown size={15} />
           </button>
@@ -143,7 +144,7 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
             onClick={() => setIsOpen(false)}
             aria-label={translateUi("Close notification")}
             title="Close"
-            className="rounded p-1 text-ink-faint hover:bg-bg-inset hover:text-ink transition-colors cursor-pointer"
+            className="hidden rounded p-1 text-ink-faint hover:bg-bg-inset hover:text-ink transition-colors cursor-pointer md:inline-flex"
           >
             <X size={15} />
           </button>
@@ -151,7 +152,7 @@ export function FitMeter({validation,visible=true}:{validation:ReturnType<typeof
       </div>
 
       {/* Notification window body */}
-      <div className="p-4 space-y-3.5 max-h-[calc(100vh-140px)] overflow-y-auto">
+      <div className="p-4 space-y-3.5 md:max-h-[calc(100vh-140px)] md:overflow-y-auto">
         <p className={cx('flex items-center gap-2 font-medium text-sm', TONE[tone].text)}>
           {translateUi(title)}
         </p>

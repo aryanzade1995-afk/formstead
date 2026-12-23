@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Formstead</string>
+    <string name="title_activity_main">Formstead</string>
+    <string name="package_name">app.formstead.mobile</string>
+    <string name="custom_url_scheme">app.formstead.mobile</string>
+</resources>
