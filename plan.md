@@ -25,3 +25,9 @@ All nine steps are implemented. The studio uses one reversible inspection layer 
 - TypeScript and Vite passed. The focused suite with Blender enabled passed 84 tests. One separate test requires an accepted massing GLB and matching metadata and collision files.
 - Chromium tested the interaction controls in a small WebGL scene. Full-villa visual review across layouts and physical mobile devices remains outstanding.
 - Local Blender integration produced a 12,157,912-byte test model with 242,077 stored triangles. Matching finish variants share meshes. Source coordinates, room updates and cache recovery passed.
+
+## Next phase — mobile inspection
+- [x] Review a generated two-storey villa in Chromium mobile emulation at 390 × 844.
+- [x] Move inline inspection controls below the model on small screens, keep the slider clear of bottom navigation, and retain the desktop shortcuts.
+- [x] Verify the four modes and check Section control widths after resizing.
+- [ ] Validate on a physical phone and compare additional layouts. No Android device was connected during this pass.

@@ -209,7 +209,7 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
       {(result.geometryRevision !== WALKTHROUGH_ACCESS_REVISION || coastalRoofOutdated) && <div className="mt-4 flex flex-wrap items-center gap-3 border border-line bg-bg-inset p-3"><p className="flex-1 text-xs text-ink-dim">{translateUi(brief.style.character==='coastal-bungalow'?'Update this villa with a tiled coastal hip roof.':'Update terrace walls and floor edges on this same villa.')}</p><button type="button" disabled={busy} onClick={() => void generate(finishedPlan, result.seed, quality, true)} className="min-h-11 border border-line bg-accent px-4 text-xs text-bg disabled:opacity-50">{translateUi(busy ? 'Updating Blender villa…' : 'Update 3D model')}</button></div>}
       {result.finishSignature !== signature && <p className="mt-3 text-sm text-ink-dim">{translateUi("Updating selected finishes on this same design…")}</p>}
       <p className="mt-4 font-mono text-xs text-ink-dim">{translateUi("Visualisation · Blender · Seed ")}{translateUi(result.seed)} · {translateUi(result.family.replaceAll('_', ' '))} · {translateUi(result.quality === 'final' ? 'Final render' : 'Preview')}</p>
-      <div className="mt-3 min-w-0">
+      <div className="relative mt-3 min-w-0">
         <div id="villa-interactive-view" ref={villaContainerRef} role="region" aria-label={translateUi('Interactive villa with rooftop solar')} data-expanded={fullscreen || undefined}
           className={`house-viewer w-full min-w-0 border border-line bg-bg-inset ${fullscreen ? 'inset-0 z-[100] h-dvh' : 'h-[clamp(18rem,50dvh,29rem)] md:h-[clamp(420px,75vh,900px)]'}`}>
           <button type="button" aria-label={translateUi(fullscreen ? 'Exit fullscreen' : 'Expand view')}
@@ -294,10 +294,12 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
             <SolarCamera request={solar.camera} roof={solar.displayRoof} layout={solar.displayLayout} selectedIds={solar.selectedIds}/></Suspense>
             {contextMode&&<Suspense fallback={null}><RealisticSiteEnvironment key={result.files.glb} house={liveExport} building={building} traffic={traffic} preview={sitePreview} onReady={siteLoaded}/><MassingRoomLife design={finishedPlan} lamps={light.lamps} golden={golden} onReady={roomsReady}/><PhotoExteriorSurfaces root={liveExport} revision={signature+facadeDesign.signature} onReady={surfacesReady}/></Suspense>}
           </VillaSceneCanvas>
-          {!contextMode && <div className="absolute bottom-2 left-2 right-14 z-20 max-h-[38%] overflow-auto border border-line bg-bg/95 p-2 shadow-sm">
-            <InspectionTools store={inspection}/>
-          </div>}
         </div>
+        {!contextMode && <div className={`border border-line bg-bg/95 p-2 shadow-sm ${fullscreen
+          ? 'fixed bottom-2 left-2 right-14 z-[101] max-h-[42dvh] overflow-auto'
+          : 'scroll-mb-20 md:absolute md:bottom-2 md:left-2 md:right-14 md:z-20 md:max-h-[38%] md:overflow-auto'}`}>
+          <InspectionTools store={inspection}/>
+        </div>}
         <p className="mt-2 text-xs text-ink-dim md:hidden">{translateUi('Drag to rotate. Pinch to zoom.')}</p>
       </div>
       <details className="mt-4 border border-line bg-bg-raised p-4">

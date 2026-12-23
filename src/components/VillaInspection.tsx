@@ -12,25 +12,37 @@ export const createInspection = () => createStore<Inspection>(()=>initialInspect
 export function InspectionTools({ store }: { store: StoreApi<Inspection> }) {
   const view = useStore(store)
   const change = store.setState
+  const toolbar=useRef<HTMLDivElement>(null)
+  function selectMode(mode:Inspection['mode']){
+    change({ ...initialInspection, mode, percent: mode==='build'?0:55 })
+    if(window.matchMedia('(max-width: 767px)').matches) requestAnimationFrame(()=>{
+      const container=toolbar.current?.parentElement
+      if(container && getComputedStyle(container).position!=='fixed') container.scrollIntoView({block:'nearest'})
+    })
+  }
   useEffect(() => {
     if (!view.playing) return
     const id = window.setInterval(() => change(v => v.playing ? { ...v, percent: v.percent + 1, playing: v.percent < 99 } : v), 120)
     return () => clearInterval(id)
   }, [view.playing, change])
-  return <div className="flex flex-wrap items-center gap-2 text-xs">
+  return <div ref={toolbar} className="flex flex-wrap items-center gap-2 text-xs">
+    <select aria-label="Building view" className="min-h-11 min-w-32 flex-1 border border-line bg-bg px-2 md:hidden"
+      value={view.mode} onChange={e=>selectMode(e.target.value as Inspection['mode'])}>
+      {Object.entries(modes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+    </select>
     {Object.entries(modes).map(([key,label]) => <button key={key} type="button" aria-pressed={key === view.mode}
-      className="min-h-10 border border-line px-3 aria-pressed:bg-ink aria-pressed:text-bg"
-      onClick={() => change({ ...initialInspection, mode: key as Inspection['mode'], percent: key === 'build' ? 0 : 55 })}>{label}</button>)}
+      className="hidden md:block min-h-10 border border-line px-3 aria-pressed:bg-ink aria-pressed:text-bg"
+      onClick={() => selectMode(key as Inspection['mode'])}>{label}</button>)}
     {view.mode === 'build' && <button type="button" className="min-h-10 px-2 underline" onClick={() => change({ ...view, playing: !view.playing, percent: view.percent === 100 ? 0 : view.percent })}>{view.playing ? 'Pause' : view.percent === 100 ? 'Replay' : 'Play'}</button>}
     {view.mode === 'explode' && <div className="order-last flex basis-full flex-wrap gap-x-4">
-      {phases.map((name,i)=><label className="flex min-h-8 items-center gap-1.5" key={name}>
+      {phases.map((name,i)=><label className="flex min-h-10 items-center gap-1.5" key={name}>
         <input type="checkbox" checked={!view.hidden.includes(i)} className="accent-[#476557]" onChange={e=>change({...view,hidden:e.target.checked?view.hidden.filter(n=>n!==i):[...view.hidden,i]})}/>
         {i===1?'Floors & structure':name}
       </label>)}
     </div>}
     {view.mode === 'section' && <select aria-label="Section direction" className="min-h-10 border border-line bg-bg px-2" value={view.axis} onChange={e => change({ ...view, axis: e.target.value as Inspection['axis'] })}>
       <option value="y">Height</option><option value="x">Width</option><option value="z">Depth</option></select>}
-    {view.mode !== 'whole' && <><input type="range" className="min-w-24 flex-1 accent-[#476557]" aria-label={modes[view.mode]} value={view.percent} onChange={e => change({ ...view, playing:false, percent:+e.target.value })}/>
+    {view.mode !== 'whole' && <><input type="range" className="min-h-11 min-w-[55%] basis-3/5 md:basis-0 md:min-w-24 grow shrink accent-[#476557]" aria-label={modes[view.mode]} value={view.percent} onChange={e => change({ ...view, playing:false, percent:+e.target.value })}/>
       <output className="tabular-nums">{view.mode === 'build' && (view.percent === 100 ? 'Complete' : phases[Math.floor(view.percent * phases.length / 100)])} {view.percent}%</output></>}
   </div>
 }
