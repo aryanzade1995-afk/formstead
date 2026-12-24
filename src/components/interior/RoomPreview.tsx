@@ -11,16 +11,16 @@ import type { Design } from '@/lib/engine/types.ts'
 import type { Brief } from '@/lib/model/brief.ts'
 import { useLayoutEffect, useRef, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
-import { Box3, Box3Helper, Plane, Raycaster, Vector2, Vector3 } from 'three'
+import { type Mesh, Box3, Box3Helper, Plane, Raycaster, Vector2, Vector3 } from 'three'
 import type { InteriorModelInstance as Piece } from '@/lib/interior-assets/placements.ts'
 import { interiorAsset } from '@/lib/interior-assets/catalogue.ts'
 import type { WalkthroughAppearancePayload as Appearance } from '@/lib/walkthrough/delivery.ts'
 import { changeSurface, movableCategory, swapModel, type PreviewRoom } from '@/lib/walkthrough/roomPreview.ts'
 
-export function FurnitureDrag({ items, select, drop }: { items:Piece[]; select:(id:string)=>void; drop:(p:Piece)=>void }) {
+export function FurnitureDrag({ items, pick, drop, room, editing }: { room:PreviewRoom;editing:boolean;items:Piece[]; pick:(kind:'wall'|'floor'|'furniture',id?:string)=>void; drop:(p:Piece)=>void }) {
   const { gl, camera, scene }=useThree()
-  const latest=useRef({items, select, drop})
-  useLayoutEffect(()=>{ latest.current={items,select,drop} },[items,select,drop])
+  const latest=useRef({items,pick,drop,room,editing})
+  useLayoutEffect(()=>{ latest.current={items,pick,drop,room,editing} },[items,pick,drop,room,editing])
   useLayoutEffect(()=>{
     const canvas=gl.domElement, ray=new Raycaster(), plane=new Plane(new Vector3(0,1,0))
     const bounds=new Box3(), outline=new Box3Helper(bounds,0xf5c98c)
@@ -28,15 +28,30 @@ export function FurnitureDrag({ items, select, drop }: { items:Piece[]; select:(
     let drag:Piece|undefined, pointer=-1
     function aim(e:PointerEvent){
       const rect=canvas.getBoundingClientRect()
-      ray.setFromCamera(new Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
+      ray.setFromCamera(document.pointerLockElement===canvas?new Vector2():new Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera)
     }
     function box(piece:Piece){
       const [x,y,z]=piece.position,[w,h,d]=piece.size
       const c=Math.abs(Math.cos(piece.rotation)),s=Math.abs(Math.sin(piece.rotation))
       return bounds.setFromCenterAndSize(new Vector3(x,y+h/2,z),new Vector3(w*c+d*s,h,w*s+d*c))
     }
+    let press:PointerEvent|undefined
+    function surface(){
+      const meshes:Mesh[]=[]
+      scene.traverseVisible(o=>{if((o as Mesh).isMesh)meshes.push(o as Mesh)})
+      const hit=ray.intersectObjects(meshes,false)[0]
+      if(!hit?.face)return
+      const {rectMm:r,elevationM}=latest.current.room
+      const {x,y,z}=hit.point
+      const edge=Math.min(x-r.x/1000,(r.x+r.w)/1000-x,-z-r.y/1000,(r.y+r.h)/1000+z)
+      if(edge<-.2)return
+      const ny=Math.abs(hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y)
+      if(ny>.9 && Math.abs(y-elevationM)<.12)latest.current.pick('floor')
+      else if(ny<.15 && edge<.23 && y>elevationM && y<elevationM+3.6)latest.current.pick('wall')
+    }
     function down(e:PointerEvent){
       if(e.button!==0||drag) return
+      press=e
       aim(e)
       let distance=Infinity
       for(const item of latest.current.items){
@@ -46,8 +61,9 @@ export function FurnitureDrag({ items, select, drop }: { items:Piece[]; select:(
         if(d<distance){ distance=d;drag=item;start.copy(hit) }
       }
       if(!drag) return
+      if(!latest.current.editing)return
       e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer)
-      latest.current.select(drag.id)
+      latest.current.pick('furniture',drag.id)
       plane.constant=-start.y
       box(drag);scene.add(outline)
     }
@@ -59,19 +75,28 @@ export function FurnitureDrag({ items, select, drop }: { items:Piece[]; select:(
       box({...drag,position})
       return position
     }
-    function clear(){ drag=undefined;pointer=-1;outline.removeFromParent() }
+    function clear(){ press=undefined;drag=undefined;pointer=-1;outline.removeFromParent() }
     function up(e:PointerEvent){
+      if(press?.pointerId===e.pointerId && !latest.current.editing){
+        if(Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)<6){
+          if(drag)latest.current.pick('furniture',drag.id)
+          else surface()
+        }
+        clear();return
+      }
+      if(!drag && press?.pointerId===e.pointerId && Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)<6)surface()
+      press=undefined
       if(!drag||pointer!==e.pointerId) return
       const position=move(e)
       if(position && Math.hypot(position[0]-drag.position[0],position[2]-drag.position[2])>.02) latest.current.drop({...drag,position})
       clear()
     }
     canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move)
-    canvas.addEventListener('pointerup',up);canvas.addEventListener('lostpointercapture',clear)
+    canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',clear);canvas.addEventListener('lostpointercapture',clear)
     return ()=>{
       clear();outline.dispose()
       canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move)
-      canvas.removeEventListener('pointerup',up);canvas.removeEventListener('lostpointercapture',clear)
+      canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',clear);canvas.removeEventListener('lostpointercapture',clear)
     }
   },[gl,camera,scene])
   return null
@@ -88,7 +113,9 @@ function Swatches({title,values,apply}:{title:string;values:Record<string,string
   </fieldset>
 }
 
-export function RoomPreview({ design,level,draft,setDraft,app,room,items,selected,select,apply,drop,reset,message }:{
+export function RoomPreview({ quotes,quote,focus,clearFocus,design,level,draft,setDraft,app,room,items,selected,select,apply,drop,reset,message }:{
+  quotes:Record<string,string>;quote:(id:string,value:string)=>void
+  focus?:'wall'|'floor'|'furniture';clearFocus:()=>void
   design:Design;level:number;draft:Brief;setDraft:(value:Brief)=>void
   app:Appearance;room:PreviewRoom;items:Piece[];selected:string;select:(id:string)=>void;apply:(app:Appearance)=>void
   drop:(p:Piece)=>void;reset:()=>void;message:string
@@ -114,6 +141,8 @@ export function RoomPreview({ design,level,draft,setDraft,app,room,items,selecte
     }else apply(changeSurface(app,room,'floor',surfaceLook(finishes.floor)))
   }
   const current=items.find(p=>p.id===selected)??items[0]
+  const quoteKey=(p:Piece)=>JSON.stringify([p.roomId,p.id,p.assetId,p.color])
+  const subtotal=items.reduce((sum,p)=>sum+Number(quotes[quoteKey(p)]||0),0)
   const options=current && movableCategory(current)?.assets
   return <aside className="absolute bottom-3 right-3 z-30 max-h-[calc(100dvh-10rem)] w-80 max-w-[64vw] cursor-auto overflow-auto border border-line bg-bg/95 p-4 text-xs text-ink shadow-lg">
     <p className="font-mono uppercase tracking-wider text-ink-dim">Finishes &amp; Cost</p>
@@ -126,13 +155,14 @@ export function RoomPreview({ design,level,draft,setDraft,app,room,items,selecte
       </div>
       <p className="text-ink-dim">Preview only · Furniture styling excluded</p>
     </div>
-    {categories.map(item=><label className="mb-3 block" key={item.id}>{item.label}
+    {focus && <button type="button" onClick={clearFocus} className="mb-3 underline">Editing {focus} · Show all finishes</button>}
+    {categories.filter(item=>!focus || (focus==='wall'?item.id==='interior-paint':focus==='floor' && item.id.startsWith('floor-'))).map(item=><label className="mb-3 block" key={item.id}>{item.label}
       <select className="mt-1 min-h-10 w-full border border-line bg-bg px-2" value={effectiveSpec(draft,item.id,roomKey).id} onChange={e=>choose(item,e.target.value)}>
         {item.options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
     </label>)}
     <p className="my-2 text-ink-dim">WASD to walk · Drag empty space to look</p>
-    {current ? <>
+    {(!focus||focus==='furniture') && (current ? <>
       <p>Drag furniture in the room to move it.</p>
       <select className="my-2 min-h-10 w-full border border-line bg-bg px-2" aria-label="Select furniture" value={current.id} onChange={e=>select(e.target.value)}>
         {items.map((p,i)=><option value={p.id} key={p.id}>{i+1} · {interiorAsset(p.assetId)?.label}</option>)}
@@ -142,9 +172,13 @@ export function RoomPreview({ design,level,draft,setDraft,app,room,items,selecte
         {options && options.length>1 && <button className="min-h-10 border border-line px-3" type="button" onClick={()=>drop(swapModel(current,options.find(id=>id!==current.assetId)!))}>Replace</button>}
       </div>
       <Swatches title="Furniture" values={furniture} apply={color=>drop({...current,color,materialColors:{...current.materialColors,'*':color}})}/>
-    </> : <p>No movable models in this room.</p>}
+      <label className="mt-3 block">Your quote for this finish (₹)
+        <input className="mt-1 min-h-10 w-full border border-line bg-bg px-2" type="number" min="0" placeholder="Enter supplier price" value={quotes[quoteKey(current)]??''} onChange={e=>{if(+e.target.value>=0)quote(quoteKey(current),e.target.value)}}/>
+      </label>
+      <p className="mt-1 text-ink-dim">Room furniture quotes · {formatINR(subtotal)} · Separate from estimate</p>
+    </> : <p>No movable models in this room.</p>)}
     {message && <p role="status" className="mt-2 text-[#974327]">{message}</p>}
-    <Swatches title="Wall paint" values={paints} apply={color=>apply(changeSurface(app,room,'wall',{color,rough:.82}))}/>
+    {(!focus||focus==='wall') && <Swatches title="Wall paint"  values={paints} apply={color=>apply(changeSurface(app,room,'wall',{color,rough:.82}))}/> }
 
     <button className="mt-3 min-h-9 underline" type="button" onClick={reset}>Reset all room previews</button>
   </aside>

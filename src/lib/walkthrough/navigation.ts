@@ -193,6 +193,36 @@ export class HouseWalkingSimulation {
     let count = 0
     while (this.accumulator >= WALKING.fixedStep && count++ < 6) { this.step(input); this.accumulator -= WALKING.fixedStep }
   }
+  /** Find a supported, unoccupied view inside this exact room before moving. */
+  visitRoom(id: string) {
+    const room = this.metadata.rooms.find(r => r.id === id)
+    if (!room) return null
+    const r = room.rectMm, cx = (r.x+r.w/2)/1000, cz = -(r.y+r.h/2)/1000
+    const y = room.elevationM + WALKING.skin*2
+    const candidates: V[] = []
+    const pad = WALKING.radius + .065
+    const nx = Math.min(22,Math.max(2,Math.ceil(r.w/240)))
+    const nz = Math.min(22,Math.max(2,Math.ceil(r.h/240)))
+    for(let i=0;i<=nx;i++) for(let j=0;j<=nz;j++){
+      const x = r.x/1000 + pad + (r.w/1000-2*pad)*i/nx
+      const z = -r.y/1000 - pad - (r.h/1000-2*pad)*j/nz
+      if(room.supportedRegionsMm.some(a=>x*1000>=a.x && x*1000<=a.x+a.w && -z*1000>=a.y && -z*1000<=a.y+a.h))
+        candidates.push({x,y,z})
+    }
+    const score = (p:V) => Math.abs(Math.hypot(p.x-cx,p.z-cz)-Math.max(r.w,r.h)*.00033)
+    const pos = candidates.sort((a,b)=>score(a)-score(b)).find(p=>this.canStand(p))
+    if(!pos) return null
+    this.pause()
+    this.feet=pos
+    this.floor=room.floorId
+    this.eyeY=y+WALKING.eye
+    this.grounded=true
+    this.blocked=null
+    this.character.setTranslation({x:pos.x,y:y+WALKING.height/2,z:pos.z})
+    this.world.step()
+    return {yaw:Math.atan2(pos.x-cx,pos.z-cz), room}
+  }
+
   get eye(): V { return { x: this.feet.x, y: this.eyeY, z: this.feet.z } }
   get floorId() { return this.floor }
   pause() { this.velocity = { x: 0, y: 0, z: 0 }; this.accumulator = 0 }

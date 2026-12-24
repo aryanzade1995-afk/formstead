@@ -355,3 +355,29 @@ html:lang(hi) .uppercase, html:lang(mr) .uppercase { letter-spacing: normal; }
 @keyframes formstead-scan { 0%,100% {transform:translateY(0);opacity:0} 25% {opacity:.5} 75% {transform:translateY(100px);opacity:0} }
 @media(prefers-reduced-motion:reduce){.formstead-loading-plan,.formstead-loading-scan{animation:none}.formstead-loading-scan{display:none}}
 @media print { .direction-card { content-visibility: visible; contain-intrinsic-size: none; } }
+
+.tour-shot { background: linear-gradient(#10161045,transparent 16%,transparent 83%,#10161070); }
+@media (prefers-reduced-motion:no-preference) {
+  .tour-shot { animation: tour-arrive .65s ease-out; }
+  @keyframes tour-arrive { from { background-color:#151b19; } to { background-color:transparent; } }
+}
+
+.direction-studio:has(> img) {
+  background: radial-gradient(ellipse at 48% 43%, #484b4c 0%, #303334 48%, #17191a 100%);
+}
+.house-preview.direction-studio > img,
+.house-preview.direction-studio:hover > img {
+  transform: none;
+  filter: drop-shadow(0 10px 9px rgb(0 0 0 / 32%));
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  :where(input, select, textarea):not([type=range],[type=checkbox],[type=radio],[type=color],[type=file]) {
+    font-size: 16px;
+  }
+  .label { font-size: .75rem; letter-spacing: .08em; }
+  .mobile-workspace-tabs a, .mobile-workspace-tabs button { min-height: 44px; }
+  .house-preview:hover img { transform: none; }
+  .house-preview img { transition: none; }
+  button, a { touch-action: manipulation; }
+}

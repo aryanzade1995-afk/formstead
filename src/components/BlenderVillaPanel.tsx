@@ -30,6 +30,7 @@ import {generateFacadeVariation} from '@/lib/engine/facade/variations.ts'
 import {automaticFacadeDesign,isModernStyle,MODERN_DESIGNS,type FacadeDesign} from '@/lib/model/facadeDesign.ts'
 import {buildFacadeZones} from '@/lib/engine/facade/FacadeGrammar.ts'
 import type {MassingModel} from '@/lib/engine/massing/model.ts'
+import {MODERN_COMPOSITION_CHOICES,type ModernComposition} from '@/lib/model/modernCompositions.ts'
 import {FacadeDesignControls} from './FacadeDesignControls.tsx'
 import {FacadeDesignLayer} from './FacadeDesignLayer.tsx'
 import { useBlender, directionRenderKey } from '@/state/blender.ts'
@@ -162,6 +163,10 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
   const renderSolar = useSolarArtifacts(s => s.render), resumeSolar = useSolarArtifacts(s => s.resume)
   const currentSolar = isCurrentSolarArtifact(solarArtifact, result, solar.solar) ? solarArtifact : undefined
   const solarBusy = !!solarJob && !['complete', 'failed'].includes(solarJob.status)
+  const changeShape=useStudio(s=>s.newBuildingShape)
+  const canChangeShape=useStudio(s=>s.result?.design===plan&&!s.existing)
+  const [preferredShape,setPreferredShape]=useState<ModernComposition|'auto'|'keep'>('keep')
+  const [reshaping,setReshaping]=useState(false)
   const shapeNotice = useStudio(s => s.generationNotice)
   const jobBusy = Boolean(job && !['complete', 'failed'].includes(job.status))
   const previewBusy = Boolean(preview && ['queued', 'generating', 'rendering'].includes(preview.status))
@@ -322,6 +327,19 @@ export function BlenderVillaPanel({ plan, autoGenerate = false, selectedSeed }: 
         </figure>
       </details>
     </>}
+    {canChangeShape&&<details className="mt-3 border border-line p-3 text-sm">
+      <summary className="cursor-pointer">Explore another building shape</summary>
+      <p className="my-2 text-xs text-ink-dim">Replaces the current plan and estimate after a different shape passes checks and renders. Save your design first to keep this version.</p>
+      {brief.style.character==='modern-box'&&<label className="mb-3 block text-xs">Building form
+        <select value={preferredShape} className="mt-1 block min-h-11 w-full border border-line bg-bg px-2" onChange={e=>setPreferredShape(e.target.value as typeof preferredShape)}>
+          <option value="keep">Keep current preference</option>
+          <option value="auto">Choose for my site</option>
+          {MODERN_COMPOSITION_CHOICES.map(c=><option key={c.value} value={c.value}>{c.title}</option>)}
+        </select>
+        <span className="mt-1 block text-ink-dim">{MODERN_COMPOSITION_CHOICES.find(c=>c.value===preferredShape)?.body}</span>
+      </label>}
+      <button type="button" className="min-h-11 border border-line px-3" disabled={busy||reshaping} onClick={async()=>{setReshaping(true);try{await changeShape('preview',brief.style.character==='modern-box'&&preferredShape!=='keep'?preferredShape:undefined)}finally{setReshaping(false)}}}>{reshaping?'Checking another shape…':'Generate another shape'}</button>
+    </details>}
     <FacadeDesignControls modern={brief.style.character==='modern-box'} value={facadeSettings} model={savedFacade} onChange={changeFacade} onRender={()=>void generate(finishedPlan,result?.seed??selectedSeed??plan.dna.seed,quality,true,result?.jobId)} busy={busy || !!activePreview} rendered={matchingFacade}/>
     {activePreview && <section className="mt-3 space-y-2 border border-line bg-bg-raised p-4 text-sm" aria-label="Roof change preview">
       <h3 className="font-display text-lg">{isModernStyle(activePreview.facadeStyle) ? MODERN_DESIGNS[activePreview.facadeStyle].name : 'Automatic façade mix'} preview</h3>

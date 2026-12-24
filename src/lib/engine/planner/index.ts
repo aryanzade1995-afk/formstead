@@ -26,7 +26,9 @@ import { uncoveredRects } from './projections.ts'
 
 export type { PlateFamily } from './types.ts'
 
+export type Arrangement='street'|'garden'|'side'|'gallery'
 export type PlanRequest = {
+  arrangement?:Arrangement
   frontage?: 'wide'
   formVersion?: FormVersion
   formSeed?: number
@@ -87,6 +89,27 @@ export function planVilla(model: CanonicalModel, request: PlanRequest): PlanResu
     const site = siteModel(model, yard)
     const floors = programRequirements(nb, stair.slotWidth, single, !!site.parkingRecess)
     reorder(floors, request.order)
+    // Change the programme before sizing the plate and laying out structural axes.
+    // Leave anchored entry/stair units and bedroom/ensuite groups intact.
+    if(request.arrangement && !single){
+      const rear=request.arrangement==='garden'||request.arrangement==='gallery'
+      const units=floors[0].units
+      const living=units.find(u=>u.key==='living'), kitchen=units.find(u=>u.key==='kitchen')
+      if(rear && living && kitchen){
+        living.band='A'
+        kitchen.band='B'
+        const staff=units.find(u=>u.key==='bedStaff')
+        if(staff)staff.band='B'
+      }
+      for(const floor of floors.slice(1)){
+        const lounge=floor.units.find(u=>u.key==='lounge')
+        if(lounge && rear)lounge.band='A'
+        if(request.arrangement==='side'||request.arrangement==='garden'){
+          const fixed=floor.units.filter(u=>u.anchor)
+          floor.units=[...fixed,...floor.units.filter(u=>!u.anchor).reverse()]
+        }
+      }
+    }
     const courtReq = courtOf(floors)
     const input: LayoutInput = {
       frontage:request.frontage,
@@ -108,7 +131,7 @@ export function planVilla(model: CanonicalModel, request: PlanRequest): PlanResu
       }
       all.sort((a,b) => a.score-b.score)
     }
-    return { site, floors, courtReq, input, all }
+    return { site, floors, courtReq, input, all, yard }
   })
   const real = (x: (typeof strategies)[number]) => x.all.filter((c) => !c.relaxed)
   const learnedScore=(c:PlateCandidate)=>{
@@ -131,6 +154,10 @@ export function planVilla(model: CanonicalModel, request: PlanRequest): PlanResu
       ? (c.atTarget ? 0 : 500) + c.score + learnedScore(c) * .1 : learnedScore(c) : Infinity
     return rank(ac)-rank(bc)
   })
+  if(request.arrangement){
+    const preferred=request.arrangement==='side'||request.arrangement==='gallery'?'side':'front'
+    strategies.sort((a,b)=>Number(b.yard===preferred)-Number(a.yard===preferred))
+  }
   const chosen = strategies.find(x => x.site.parkingRecess && real(x).some(c => c.atMin)) ??
     strategies.find((x) => real(x).some((c) => c.atMin)) ??
     strategies.find((x) => real(x).length) ?? strategies.find((x) => x.all.length)

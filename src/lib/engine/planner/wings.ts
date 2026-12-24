@@ -52,7 +52,8 @@ export function planWings(model: CanonicalModel, request: PlanRequest): PlanResu
  const reqs=programRequirements(nb,stair.slotWidth), zone=site.houseZone
  // Two end columns and the opening placer's jamb clearance need more than a
  // 1.2 m shared edge. Use the same accessible gallery junction for both sizes.
- const s=WING_LIMITS.hallWidthMm, linkW=WING_LIMITS.linkWidthMm
+ const compactRing=request.family==='courtyard-ring' && zone.h<2*(stair.depth+WING_LIMITS.hallWidthMm)+WING_LIMITS.courtWidthMm
+ const s=compactRing?1300:WING_LIMITS.hallWidthMm, linkW=compactRing?1500:WING_LIMITS.linkWidthMm
  const third=request.family!=='twin-wing', ring=request.family==='courtyard-ring'
  const choices=request.layoutChoices
  const sideDepth=third?(zone.w>=24000?3900:3000):0, rightWidth=ring?linkW:0
@@ -91,7 +92,7 @@ export function planWings(model: CanonicalModel, request: PlanRequest): PlanResu
  const linkRect:Rect={x:zone.x+sideDepth,y:northHall.y,w:linkW,h:s+courtH+s}
  const sideLength = request.family==='pavilion' ? Math.min(22000,linkRect.h-6000) : linkRect.h
  const sideStart = linkRect.y + (request.family==='pavilion' ? snap((linkRect.h-sideLength)/2) : 0)
- if(third && (sideLength<6000 || groups.some(g=>g.side.reduce((n,u)=>n+unitLength(u,sideDepth,'min'),0)>sideLength)))return null
+ if(third && (sideLength<(compactRing?5600:6000) || groups.some(g=>g.side.reduce((n,u)=>n+unitLength(u,sideDepth,'min'),0)>sideLength)))return null
  const coreWidth=stair.slotWidth+(nb.lift?1800:0)
  const coreStart=choices?.centralBay?snap((length-coreWidth)*(.42+(request.pick%3)*.08)):
   choices?.stair==='centre'?snap((length-coreWidth)/2):0

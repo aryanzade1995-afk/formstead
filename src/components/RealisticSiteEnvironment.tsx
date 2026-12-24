@@ -21,7 +21,7 @@ function prepared(source:Group,length:number,car=false,materials?:Map<string,Mat
  if(car&&size.z>size.x)wrapper.rotation.y=Math.PI/2
  root.traverse(o=>{
   if(!(o instanceof Mesh))return
-  o.castShadow=car;o.receiveShadow=true
+  o.castShadow=car||(!materials && length<8);o.receiveShadow=true
   if(materials){
    const detailed=(m:Material)=>materials.get(m.name)??m
    o.material=Array.isArray(o.material)?o.material.map(detailed):detailed(o.material)
@@ -64,9 +64,9 @@ export default function RealisticSiteEnvironment({building,traffic,preview,onRea
    position:[x,site.grade,z] as [number,number,number],rotation,
   })
   return [
-   ...site.trees.map(([x,z],i)=>at(tree.scene,motionTree.scene,5.8+(i%3)*.65,x,z,i*1.7)),
+   ...site.trees.map(([x,z],i)=>at(tree.scene,motionTree.scene,5.8+Math.sin(i*2.39)*.72,x,z,i*1.7)),
    ...Array.from({length:preview.area==='Coastal'?0:12},(_,i)=>at(tree.scene,motionTree.scene,9+(i%4)*.6,site.centerX-44+i*8,8+(i%2)*4,i*2.1)),
-   ...Array.from({length:8},(_,i)=>at(shrub.scene,motionShrub.scene,.6+(i%3)*.05,i<4?-.6:site.width+.6,-2-(i%4)*(site.depth-4)/3,i*1.7)),
+   ...Array.from({length:8},(_,i)=>at(shrub.scene,motionShrub.scene,.62+Math.sin(i*1.93)*.12,i<4?-.6:site.width+.6,-2-(i%4)*(site.depth-4)/3,i*1.7)),
   ]
  },[tree.scene,shrub.scene,motionTree.scene,motionShrub.scene,site,preview.area])
  const detailedPlants=useRef<Group>(null),motionPlants=useRef<Group>(null)

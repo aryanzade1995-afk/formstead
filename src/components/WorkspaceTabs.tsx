@@ -21,10 +21,10 @@ export function WorkspaceTabs() {
   useLanguage(s => s.language);
   const tabsRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
-  useEffect(() => { tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [pathname])
+  useEffect(() => { tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pathname])
 
   return (
-    <div ref={tabsRef} className="hidden min-w-0 max-w-full gap-1 overflow-x-auto border-b border-line pb-px md:flex">
+    <div ref={tabsRef} className="hidden min-w-0 max-w-full gap-1 overflow-x-auto border-b border-line md:flex">
       {TABS.map((t) => (
         <NavLink
           key={t.to}
@@ -35,14 +35,14 @@ export function WorkspaceTabs() {
           end={t.to === '/workspace'}
           className={({ isActive, isPending }) =>
             cx(
-              'flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 font-mono text-[0.7rem] uppercase tracking-[0.1em] transition-colors',
+              'flex min-h-11 flex-auto shrink-0 items-center justify-center whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors',
               isActive || isPending
-                ? 'border-accent text-accent'
-                : 'border-transparent text-ink-faint hover:text-ink-dim',
+                ? 'border-[#315447] bg-[#e7efeb] text-[#284c40]'
+                : 'border-transparent text-ink-dim hover:bg-bg-inset hover:text-ink',
             )
           }
         >
-          {({ isPending }) => <><span className={isPending ? 'animate-pulse' : undefined}>{translateUi(t.n)}</span>{translateUi(t.label)}</>}
+          {({ isPending }) => <><span className={isPending ? 'animate-pulse' : undefined}>{translateUi(t.label)}</span></>}
         </NavLink>
       ))}
     </div>

@@ -236,6 +236,8 @@ const FEATURE_LABEL: Partial<Record<string, string>> = {
 }
 
 /** the direction's Blender villa: its hero render, or where the render stands */
+import {DirectionStudy} from '@/components/DirectionStudy.tsx'
+
 function DirectionRender({ plan, planId, seed, label, elements }: { plan: Design; planId: string; seed: number; label: string; elements: string[] }) {
   useLanguage(s => s.language);
 
@@ -247,30 +249,30 @@ function DirectionRender({ plan, planId, seed, label, elements }: { plan: Design
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
   const imgSrc = result?.files.hero ?? preview?.heroPreview
   const showImage = Boolean(imgSrc && brokenSrc !== imgSrc)
-  return <div className="house-preview border-b border-line relative group">
+  return <div className="house-preview direction-studio border-b border-line relative group">
     {showImage ? (
       <>
         <div className="absolute top-2 right-2 z-10 pointer-events-auto">
           <a
             href={imgSrc}
-            download={`${label.toLowerCase().replace(/\s+/g, '-')}-hero.jpg`}
+            download={`${label.toLowerCase().replace(/\s+/g, '-')}-hero.png`}
             className="flex items-center gap-1.5 border border-line bg-bg-raised/95 backdrop-blur-xs px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink shadow-xs hover:border-accent hover:text-accent transition-colors"
             title={translateUi("Download 3D Render")}
           >
             <Download size={11} className="text-ink-dim" />
             <span>{translateUi("Render")}</span>
-            <span className="text-[9px] text-ink-faint">.JPG</span>
+            <span className="text-[9px] text-ink-faint">.PNG</span>
           </a>
         </div>
-        <img src={imgSrc} onError={() => setBrokenSrc(imgSrc ?? null)} alt={translateUi(`${label} — Blender render`)} className="aspect-[3/2] w-full object-cover" loading="lazy" decoding="async" />
+        <img src={imgSrc} onError={() => setBrokenSrc(imgSrc ?? null)} alt={translateUi(`${label} — Blender render`)} className="aspect-[4/3] w-full object-contain" loading="eager" decoding="async" />
         {!result&&preview?.status!=='complete'&&<div className="absolute bottom-12 left-2 right-2 border border-line bg-bg/95 px-3 py-2"><RenderProgress progress={preview?.progress} label="Main view ready · finishing model files"/></div>}
       </>
     ) : (
-      <div className="flex aspect-[3/2] w-full flex-col items-center justify-center bg-bg-inset p-6 text-center text-sm text-ink-dim" role="status">
+      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center bg-bg-inset p-6 text-center text-sm text-ink-dim" role="status">
         {brokenSrc && brokenSrc === imgSrc
           ? translateUi('Preview expired or unavailable on server.')
           : !preview || ['queued', 'generating', 'rendering'].includes(preview.status)
-            ? <div className="w-full"><RenderProgress progress={preview?.progress} label={preview?.phase || 'Building this villa in Blender…'} /></div>
+            ? <div className="flex h-full w-full flex-col justify-center"><DirectionStudy plan={plan}/><RenderProgress progress={preview?.progress} label={preview?.phase || 'Building this villa in Blender…'} /></div>
             : preview.status === 'unavailable' ? `3D render unavailable: ${preview.phase}`
               : `The render stopped: ${preview.error ?? preview.phase}`}
         {((brokenSrc && brokenSrc === imgSrc) || (preview&&['failed','unavailable'].includes(preview.status)))&&<button type="button" className="mt-3 min-h-11 border border-line px-4 py-2 text-sm text-ink hover:bg-bg" onClick={()=>{ if (brokenSrc) clearPreview(planId, seed); setBrokenSrc(null); void retryPreview([{plan,seed}],true) }}>{translateUi('Retry this render')}</button>}

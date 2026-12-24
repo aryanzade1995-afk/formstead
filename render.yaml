@@ -24,9 +24,9 @@ services:
       - key: VILLA_RENDER_CONCURRENCY
         value: "4"
       - key: VILLA_PREVIEW_RESOLUTION
-        value: "960x720"
+        value: "1200x900"
       - key: VILLA_PREVIEW_SAMPLES
-        value: "16"
+        value: "24"
       - key: HF_TOKEN
         sync: false
       - key: GEMINI_API_KEY

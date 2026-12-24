@@ -1014,6 +1014,72 @@
         "Plane.005",
         "Plane.002"
       ]
+    },
+    {
+      "id": "studio-desk",
+      "label": "Studio desk",
+      "sourceUrl": "https://www.sweethome3d.com/wp-content/themes/sweet-home-3d/theme/assets/models/blendswap-cc-by/simpleDesk.zip",
+      "sourcePage": "https://www.sweethome3d.com/free-3d-models/",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "verifiedAt": "2026-12-24",
+      "author": "SirOccor",
+      "url": "/interior-assets/studio-desk/model.glb",
+      "thumbnail": "/interior-assets/studio-desk/preview.png",
+      "notice": "/interior-assets/studio-desk/LICENSE.txt",
+      "sizeM": [
+        1.0,
+        0.5140362,
+        0.5791298
+      ],
+      "triangles": 140,
+      "bytes": 28016,
+      "sha256": "9c4a24fca61cdc57292e83af2daa981a24738857975d6a9815772d3df4e1b820",
+      "version": 1
+    },
+    {
+      "id": "leaf-chair",
+      "label": "Leaf chair",
+      "sourceUrl": "https://www.sweethome3d.com/wp-content/themes/sweet-home-3d/theme/assets/models/blendswap-cc-by/leaf_chair.zip",
+      "sourcePage": "https://www.sweethome3d.com/free-3d-models/",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "verifiedAt": "2026-12-24",
+      "author": "voodoc",
+      "url": "/interior-assets/leaf-chair/model.glb",
+      "thumbnail": "/interior-assets/leaf-chair/preview.png",
+      "notice": "/interior-assets/leaf-chair/LICENSE.txt",
+      "sizeM": [
+        0.8116538,
+        1.0,
+        0.9838961
+      ],
+      "triangles": 15472,
+      "bytes": 282376,
+      "sha256": "9f59b4d4fa88b44793031e1f8b78e9c14995ec06ad038c28f62b2e51b0f7117f",
+      "version": 1
+    },
+    {
+      "id": "cafe-table",
+      "label": "Café table",
+      "sourceUrl": "https://www.sweethome3d.com/wp-content/themes/sweet-home-3d/theme/assets/models/blendswap-cc-by/cafe_set_mota_table.zip",
+      "sourcePage": "https://www.sweethome3d.com/free-3d-models/",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "verifiedAt": "2026-12-24",
+      "author": "voodoc",
+      "url": "/interior-assets/cafe-table/model.glb",
+      "thumbnail": "/interior-assets/cafe-table/preview.png",
+      "notice": "/interior-assets/cafe-table/LICENSE.txt",
+      "sizeM": [
+        0.8411688,
+        1.0,
+        0.8411688
+      ],
+      "triangles": 4896,
+      "bytes": 92244,
+      "sha256": "5412688dd544e49ece6806024c2f3e0cb620bebc1185558bcf6f367e1856833a",
+      "version": 1
     }
   ],
   "updatedAt": "2026-10-27"

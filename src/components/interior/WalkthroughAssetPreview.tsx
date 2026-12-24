@@ -1,3 +1,4 @@
+import { WalkthroughNavigator } from './WalkthroughNavigator.tsx'
 import { FurnitureDrag, RoomPreview } from './RoomPreview.tsx'
 import { changePiece, movableCategory, placementIssue } from '@/lib/walkthrough/roomPreview.ts'
 import type { InteriorModelInstance } from '@/lib/interior-assets/placements.ts'
@@ -43,8 +44,13 @@ export default function WalkthroughAssetPreview({ design, id, planId, floors, ap
   const [preview,setPreview] = useState<{base:WalkthroughAppearancePayload;app:WalkthroughAppearancePayload}|null>(null)
   const appearance = preview && preview.base===originalAppearance ? preview.app : originalAppearance
   const [draft,setDraft] = useState(design.model.brief)
+  const [touring,setTouring]=useState(false)
+  const [voiceBusy,setVoiceBusy]=useState(false)
+  const [focus,setFocus]=useState<{room:string;kind:'wall'|'floor'|'furniture'}>()
   const [editing,setEditing] = useState(false)
   const [eyeHeight,setEyeHeight] = useState(1.5)
+  useEffect(()=>{if(!editing)setFocus(undefined)},[editing])
+  const [quotes,setQuotes]=useState<Record<string,string>>({})
   const [selected,setSelected] = useState('')
   const [issue,setIssue] = useState('')
   const curtainMotion=useMemo(()=>new CurtainMotion(curtains,window.matchMedia('(prefers-reduced-motion: reduce)').matches),[curtains])
@@ -86,6 +92,7 @@ export default function WalkthroughAssetPreview({ design, id, planId, floors, ap
     apply(app)
   }
   function resetPreview() {
+    setQuotes({});setFocus(undefined)
     if (!originalAppearance || !simulation) return
     const { x, y, z } = simulation.feet
     const blocked=furnitureColliders(originalAppearance).some(({min,max})=>
@@ -260,8 +267,8 @@ export default function WalkthroughAssetPreview({ design, id, planId, floors, ap
     {walking && lookMode === 'drag' && <p role="status" className="border-b border-line px-4 py-2 text-xs text-ink-dim">{t(acceptedVilla ? 'Drag to look · WASD to move' : 'Drag-look mode: hold the left mouse button to look around. WASD, doors and stair movement work normally.')}</p>}
     {simulation && [...simulation.doors.values()].some(d => d.operation === 'unresolved') && <p className="border-b border-line px-4 py-2 text-xs leading-relaxed text-ink-dim">{t('Some door swings are unspecified. Those leaves are hidden when opened; the source openings stay unchanged.')}</p>}
     {!simulation && !walkingError && model && <p role="status" className="p-3 text-xs text-ink-dim">{t('Preparing walking physics…')}</p>}
-    {failed ? <p role="alert" className="p-5 text-sm text-bad">{t(acceptedVilla ? 'The accepted Blender villa could not load. Check its export in 3D Massing.' : 'The exported model could not be loaded. Generate the assets again.')}</p> : !model ? <p role="status" className="p-5 text-sm text-ink-dim">{t('Loading the exported house…')}</p> : <div ref={viewport} className={walking ? 'fixed inset-0 z-[1000] h-dvh w-screen bg-bg-inset '+(editing?'cursor-auto':'cursor-none [&_canvas]:cursor-none') : 'relative h-[420px] bg-bg-inset'} role={walking ? 'dialog' : undefined} aria-modal={walking || undefined} aria-label={t(walking ? 'First-person house walkthrough' : 'Exported house model')}
-      data-model-source={acceptedVilla ? 'accepted-massing-glb' : 'blender-glb'} data-model-url={acceptedVilla?.url} data-blender-room-count={blenderRoomCount} data-building-instance={model.uuid} data-finish-revision={appearanceRevision} data-walk-mode={walking ? 'first-person' : 'orbit'} data-walk-input={lookMode} data-walk-feet={JSON.stringify(hud.feet)} data-walk-look={JSON.stringify(hud.look)} data-walk-grounded={hud.grounded} data-walk-floor={hud.floor}>
+    {failed ? <p role="alert" className="p-5 text-sm text-bad">{t(acceptedVilla ? 'The accepted Blender villa could not load. Check its export in 3D Massing.' : 'The exported model could not be loaded. Generate the assets again.')}</p> : !model ? <p role="status" className="p-5 text-sm text-ink-dim">{t('Loading the exported house…')}</p> : <div ref={viewport} className={walking ? 'fixed inset-0 z-[1000] h-dvh w-screen bg-bg-inset '+(editing||lookMode==='drag'?'cursor-auto':'cursor-none [&_canvas]:cursor-none') : 'relative h-[420px] bg-bg-inset'} role={walking ? 'dialog' : undefined} aria-modal={walking || undefined} aria-label={t(walking ? 'First-person house walkthrough' : 'Exported house model')}
+      data-model-source={acceptedVilla ? 'accepted-massing-glb' : 'blender-glb'} data-model-url={acceptedVilla?.url} data-blender-room-count={blenderRoomCount} data-building-instance={model.uuid} data-finish-revision={appearanceRevision} data-walk-mode={walking ? 'first-person' : 'orbit'} data-walk-input={lookMode} data-walk-feet={JSON.stringify(hud.feet)} data-walk-look={JSON.stringify(hud.look)} data-walk-grounded={hud.grounded} data-walk-floor={hud.floor} data-walk-room={hud.roomId} data-tour={touring}>
       <ModelBoundary><Canvas frameloop={walking ? 'always' : 'demand'} shadows={{ type: PCFShadowMap, autoUpdate: false }} dpr={metrics?.dpr ?? WALKTHROUGH_QUALITY[quality].start} camera={cameraConfiguration} gl={{ antialias: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.localClippingEnabled = true; gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1; gl.outputColorSpace = SRGBColorSpace; gl.shadowMap.type = PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true }}>
         <color attach="background" args={['#e7e9e7']} /><WalkthroughLighting model={model} bounds={framing} />
         <WarmWalkthroughShaders revision={appearanceRevision} onReady={setRenderReady}/>
@@ -271,12 +278,17 @@ export default function WalkthroughAssetPreview({ design, id, planId, floors, ap
         {pipelines&&acceptedVilla&&<Suspense fallback={null}><ResizableRoofTanks url={acceptedVilla.url} ports={pipelines.originalPorts} diameterScale={pipelines.options.roofDiameterScale??1} heightScale={pipelines.options.roofHeightScale??1} xray={false} onSelect={()=>{}}/></Suspense>}
         {acceptedVilla && <FitAcceptedVilla scene={model} bounds={framing} />}
         <Clipping model={model} plane={plane} revision={appearanceRevision} /><OrbitControls enabled={!walking} makeDefault enableDamping={false} minDistance={1} maxDistance={80} />
-        {editing && walking && <FurnitureDrag items={items} select={setSelected} drop={drop}/>}
+        {walking && !touring && currentRoom && <FurnitureDrag room={currentRoom} editing={editing} pick={(kind,id)=>{
+          setFocus({room:currentRoom.id,kind});setIssue('');setSelected(id??'')
+          if(!editing)controls?.edit()
+        }} items={items} drop={drop}/>}
         {simulation && <FirstPersonController eyeHeight={eyeHeight} onEditing={setEditing} simulation={simulation} model={model} curtains={curtainMotion} lookSpeed={lookSpeed} onControls={setControls} onActive={(active, mode) => { setWalking(active); setMetrics(null); if (active) { setCut('all'); setLookMode(mode ?? 'locked') } else setWalkingError('') }} onHud={setHud} onError={setWalkingError} />}
       </Canvas></ModelBoundary>
-      {simulation && <div hidden={editing}><WalkthroughVoiceGuide metadata={simulation.metadata} appearance={appearance} walking={walking} roomId={hud.roomId} onReview={() => controls?.exit()}/></div>}
+      {simulation && <div hidden={editing}>{walking && controls && <WalkthroughNavigator editing={editing} metadata={simulation.metadata} controls={controls} hud={hud} voiceBusy={voiceBusy} onTour={setTouring}/>}
+        {touring && <div key={hud.roomId} className="tour-shot pointer-events-none absolute inset-0"/>}
+        <WalkthroughVoiceGuide touring={touring} onBusy={setVoiceBusy} metadata={simulation.metadata} appearance={appearance} walking={walking} roomId={hud.roomId} onReview={() => controls?.exit()}/></div>}
       {walking && editing && (currentRoom && appearance ?
-        <RoomPreview design={design} level={hud.floor} draft={draft} setDraft={setDraft} app={appearance} room={currentRoom} items={items} selected={selected} select={setSelected} drop={drop} apply={apply} message={issue} reset={resetPreview}/> :
+        <RoomPreview quotes={quotes} quote={(key,value)=>setQuotes(old=>({...old,[key]:value}))} focus={focus?.room===currentRoom.id?focus.kind:undefined} clearFocus={()=>setFocus(undefined)} design={design} level={hud.floor} draft={draft} setDraft={setDraft} app={appearance} room={currentRoom} items={items} selected={selected} select={setSelected} drop={drop} apply={apply} message={issue} reset={resetPreview}/> :
         <p className="absolute bottom-4 right-4 bg-bg p-4 text-sm">Walk into a room to see Finishes & Cost.</p>)}
       {walking && <><div hidden={editing} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-black/30" />
         <div className="absolute inset-x-0 top-0 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-bg/95 p-4 text-ink">
@@ -291,7 +303,7 @@ export default function WalkthroughAssetPreview({ design, id, planId, floors, ap
           <MoveButton direction="left" label={t('Move left')} text="A ←" controls={controls} /><MoveButton direction="back" label={t('Move backward')} text="S ↓" controls={controls} /><MoveButton direction="right" label={t('Move right')} text="D →" controls={controls} />
         </div>
         {!editing && <><div className="pointer-events-none absolute bottom-4 right-4 max-w-[calc(100%_-_210px)] border border-line bg-bg/95 p-3 text-xs leading-relaxed text-ink sm:max-w-md">
-          <p>{t(lookMode === 'drag' ? 'Drag to look · WASD to move' : 'Mouse to look · WASD to move')}</p><p className="mt-1">{t('E: open / close doors · Esc: return to page')} · C: curtains</p>
+          <p>{t(lookMode === 'drag' ? 'Drag to look · WASD to move' : 'Mouse to look · WASD to move')}</p><p className="mt-1">{t('E: open / close doors · Esc: return to page')} · C: curtains</p><p>Click walls, floors or furniture to edit</p>
           {hud.curtain&&<button type="button" onClick={()=>controls?.curtain()} className="pointer-events-auto mt-2 min-h-11 cursor-auto border border-line bg-bg px-3">C · {hud.curtain.open?'Close curtains':'Open curtains'}</button>}
           {hud.blocked && <p role="status" className="mt-2">{t(hud.blocked === 'edge' ? 'Edge reached — no supported floor ahead.' : 'Walking paused: no supported floor. Press Escape to return to 3D.')}</p>}
           {hud.door?.blocked && <p role="status" className="mt-2">{t('Step back to let the door swing clear.')}</p>}

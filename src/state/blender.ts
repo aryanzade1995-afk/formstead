@@ -18,7 +18,7 @@ export type BlenderResult = {
 type Job = { planId?: string; heroPreview?:string; directionImage?:{planId:string;seed:number;url:string;finishSignature:string}; id: string; status: string; phase: string; progress?: number; seed?: number; expectedSeed?: number; attempt?: number; error?: string;
   result?: BlenderResult; debug: { seed: number; family: string; similarityPercent?: number; nearestPreviousSeed?: number | null; accepted: boolean; reason: string }[] }
 /** A direction is a plan AND an exterior seed. Sharing rooms does not mean sharing a render. */
-export const directionRenderKey = (planId: string, seed: number) => `${planId}:${seed}`
+export const directionRenderKey = (planId: string, seed: number) => `${planId}:${seed}:studio2`
 export type Preview = { heroPreview?:string; status: 'queued' | 'generating' | 'rendering' | 'complete' | 'failed' | 'unavailable'; phase: string; progress?: number; jobId?: string; error?: string; planId: string; seed: number }
 type State = {
   baseModels:Record<string,BlenderResult>

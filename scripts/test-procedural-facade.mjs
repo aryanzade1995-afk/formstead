@@ -121,15 +121,26 @@ test('thirty architectural families create distinct validated solids on one sour
   assert.equal(JSON.stringify(court.building), before)
 })
 
-test('courtyard composition requires a plan courtyard; the five UI styles select compatible families', () => {
+test('courtyard composition requires a plan courtyard; the UI styles select compatible families', () => {
   const rectangle = fixture(25, 25, 'rectangular', 41)
   assert.equal(architecturalFamilyFitsPlan(rectangle.building, 'COURTYARD_MODERN'), false)
   const rejected = ArchitecturalFeatureGenerator.generate(rectangle.building, rectangle.dna,
     rectangle.masses, { architecturalFamily: 'COURTYARD_MODERN' })
   assert.equal(rejected.status, 'rejected')
   assert.equal(rejected.issues[0].code, 'FAMILY_INCOMPATIBLE')
-  assert.deepEqual(SELECTABLE_CHARACTERS, ['modern-box', 'contemporary-indian', 'courtyard-indian', 'coastal-bungalow', 'tropical-beach-villa'])
+  assert.equal(new Set(SELECTABLE_CHARACTERS).size,12)
+  assert.deepEqual(SELECTABLE_CHARACTERS.slice(0,5), ['modern-box', 'contemporary-indian', 'courtyard-indian', 'coastal-bungalow', 'tropical-beach-villa'])
   const styleFamilies = {
+
+  'kerala-contemporary':['TIMBER_PORTICO', 'STONE_COLONNADE', 'TROPICAL_MODERN', 'LAYERED_PORTICO'],
+  'urban-premium':['VERTICAL_MONOLITH', 'DEEP_REVEAL', 'STEEL_FRAME_GRID', 'FLOATING_BOX'],
+  'minimal-indian':['MINIMAL_LUXURY', 'HORIZONTAL_LAYERED', 'TIMBER_PORTICO', 'FINNED_PAVILION'],
+  'resort-luxury':['STONE_COLONNADE', 'COURT_PERGOLA', 'STEPPED_WHITE', 'POOL_RETREAT'],
+  'neo-classical':['STONE_COLONNADE', 'LAYERED_PORTICO', 'FRAMED_MODERN', 'VERTICAL_MONOLITH'],
+  'luxury-indian':['GLASS_PAVILION', 'MINIMAL_LUXURY', 'GLAZED_BAY', 'FLOATING_BOX'],
+  'modern-indian':['SCREEN_HOUSE', 'INDIAN_CONTEMPORARY', 'BRICK_VEIL', 'TIMBER_PORTICO'],
+
+
     'coastal-bungalow':['STONE_COLONNADE','TIMBER_PORTICO','WARM_CONTEMPORARY'],
     'tropical-beach-villa':['TROPICAL_MODERN','TIMBER_PORTICO','FINNED_PAVILION','POOL_RETREAT'],
     'modern-box': ['FRAMED_MODERN', 'FLOATING_BOX', 'INTERLOCKING_MODERN', 'MINIMAL_LUXURY', 'VERTICAL_MONOLITH', 'HORIZONTAL_LAYERED', 'DEEP_REVEAL', 'SCULPTED_CORNER',

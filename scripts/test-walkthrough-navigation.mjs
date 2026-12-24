@@ -212,3 +212,19 @@ test('Rapier slope sliding/climbing stays grounded and descends continuously wit
     assert.ok(sim.feet.y < .03 && sim.grounded)
   } finally { sim.dispose() }
 })
+
+test('room jumps land on supported floors and reject unknown destinations', () => {
+  const sim = create()
+  try {
+    for (const floor of sim.metadata.floors) {
+      const room = sim.metadata.rooms.find(r => r.floorId === floor.sourceId && sim.visitRoom(r.id))
+      assert.ok(room)
+      assert.equal(sim.floorId, floor.sourceId)
+      assert.ok(sim.canStand(sim.feet))
+      assert.ok(Math.abs(sim.feet.y - room.elevationM) < .1)
+    }
+    const before = {...sim.feet}
+    assert.equal(sim.visitRoom('missing'), null)
+    assert.deepEqual(sim.feet,before)
+  } finally { sim.dispose() }
+})

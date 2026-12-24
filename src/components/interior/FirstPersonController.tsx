@@ -7,7 +7,7 @@ import { Matrix4, Quaternion, Vector3, type Group, type Object3D, type Perspecti
 import type { HouseWalkingSimulation } from '@/lib/walkthrough/navigation.ts'
 import { DEFAULT_LOOK_SPEED, walkthroughLook } from '@/lib/walkthrough/look.ts'
 
-export type WalkingControls = { edit: () => void; enter: () => void; enterDrag: () => void; exit: () => void;
+export type WalkingControls = { visit:(id:string, cinematic?:boolean)=>boolean; free:()=>void; stopShot:()=>void; edit: () => void; enter: () => void; enterDrag: () => void; exit: () => void;
   move: (direction: 'forward' | 'back' | 'left' | 'right', pressed: boolean) => void; interact: () => void; curtain:()=>void }
 export type WalkingHud = { room: string; roomId?: string; floor: number; door: { id: string; open: boolean; blocked?: boolean } | null; blocked: string | null;
   feet: [number, number, number]; grounded: boolean; look: [number, number]; curtain?:CurtainTarget|null }
@@ -24,6 +24,7 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
   const { camera, gl, invalidate, get } = useThree(), keys = useRef(new Set<string>())
   const active = useRef(false), yaw = useRef(simulation.spawn.yaw), pitch = useRef(0), clock = useRef(0), callbacks = useRef({ onActive, onHud, onError })
   const inputMode = useRef<'locked' | 'drag' | 'edit' | null>(null), dragging = useRef(false)
+  const shot = useRef<{yaw:number;time:number}|null>(null)
   const speed = useRef(lookSpeed), buttonKeys = useRef(new Set<string>())
   useLayoutEffect(() => { speed.current = lookSpeed }, [lookSpeed])
   useLayoutEffect(() => { callbacks.current = { onActive, onHud, onError } }, [onActive, onHud, onError])
@@ -68,7 +69,7 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
       requestEpoch++
       if (!active.current) return
       active.current = false; keys.current.clear(); buttonKeys.current.clear(); simulation.pause(); canvas.style.cursor = previousCursor
-      onEditing(false); inputMode.current = null; dragging.current = false
+      shot.current=null; onEditing(false); inputMode.current = null; dragging.current = false
       const orbit = get().controls as unknown as Orbit | null, previous = saved.current
       if (previous) { camera.position.copy(previous.position); camera.quaternion.copy(previous.quaternion); perspective.near = previous.near; perspective.far = previous.far; perspective.fov = previous.fov; perspective.updateProjectionMatrix(); if (previous.target && orbit) orbit.target.copy(previous.target) }
       if (orbit) { orbit.enabled = true; orbit.update() }
@@ -98,9 +99,29 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
     }
     const exit = () => { release(); if (doc.pointerLockElement === canvas) doc.exitPointerLock() }
     const enterDrag = () => { canvas.focus({ preventScroll: true }); start('drag') }
+    const stopShot = () => { shot.current=null }
+    const free = () => {
+      if(!active.current)return
+      stopShot()
+      inputMode.current='drag'; dragging.current=false
+      canvas.style.cursor='grab'
+      if(doc.pointerLockElement===canvas)doc.exitPointerLock()
+      onEditing(false);callbacks.current.onActive(true,'drag')
+    }
+    const visit = (id:string,cinematic=false) => {
+      if(!active.current) return false
+      const target=simulation.visitRoom(id)
+      if(!target)return false
+      free()
+      keys.current.clear();buttonKeys.current.clear()
+      yaw.current=target.yaw;pitch.current=-.12
+      if(cinematic)shot.current={yaw:target.yaw,time:0}
+      clock.current=1; previousHud.current=null; invalidate()
+      return true
+    }
     const edit = () => {
       if (!active.current) return
-      inputMode.current = 'edit'
+      stopShot();inputMode.current = 'edit'
       dragging.current = false
       canvas.style.cursor = 'grab'
       if (doc.pointerLockElement === canvas) doc.exitPointerLock()
@@ -140,7 +161,7 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
       const code = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD' }[direction]
       if (pressed && active.current) buttonKeys.current.add(code); else buttonKeys.current.delete(code)
     }
-    onControls({ edit, enter, enterDrag, exit, move, interact,curtain })
+    onControls({ visit,free,stopShot,edit, enter, enterDrag, exit, move, interact,curtain })
     return () => {
       onControls(null); doc.removeEventListener('pointerlockchange', lockChange); doc.removeEventListener('pointerlockerror', lockError)
       doc.removeEventListener('mousemove', mouse); doc.removeEventListener('keydown', keyDown); doc.removeEventListener('keyup', keyUp)
@@ -152,7 +173,15 @@ export function FirstPersonController({ simulation, model, curtains, onControls,
   useFrame((_, elapsed) => {
     if (!active.current) return
     const k = { has: (code: string) => keys.current.has(code) || buttonKeys.current.has(code) }
-    simulation.advance({ forward: Number(k.has('KeyW')) - Number(k.has('KeyS')), right: Number(k.has('KeyD')) - Number(k.has('KeyA')), yaw: yaw.current }, elapsed)
+    const take=shot.current
+    if(take){
+      take.time+=Math.min(.25,elapsed)
+      const t=Math.min(1,take.time/9), ease=t*t*(3-2*t)
+      yaw.current=take.yaw+(ease-.5)*1.24
+      pitch.current=-.2+.13*ease
+      // Ease into the room through the same collision controller used by WASD.
+      simulation.advance({forward:take.time<3?.12*Math.sin(Math.PI*take.time/3):0,right:0,yaw:take.yaw},elapsed)
+    } else simulation.advance({ forward: Number(k.has('KeyW')) - Number(k.has('KeyS')), right: Number(k.has('KeyD')) - Number(k.has('KeyA')), yaw: yaw.current }, elapsed)
     const eye = simulation.eye
     camera.position.set(eye.x, eye.y + eyeHeight - 1.5, eye.z); camera.rotation.set(pitch.current, yaw.current, 0, 'YXZ')
     syncDoors()

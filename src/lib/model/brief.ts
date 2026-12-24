@@ -48,6 +48,7 @@ export type Character = z.infer<typeof characterSchema>
 /** Current choices for new designs. Keep the full schema for saved projects. */
 export const SELECTABLE_CHARACTERS = [
   'modern-box', 'contemporary-indian', 'courtyard-indian', 'coastal-bungalow', 'tropical-beach-villa',
+  'kerala-contemporary','urban-premium','minimal-indian','resort-luxury','neo-classical','luxury-indian','modern-indian',
 ] as const satisfies readonly Character[]
 
 /** legacy character ids → the current catalogue */

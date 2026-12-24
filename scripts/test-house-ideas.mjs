@@ -2,7 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { HOUSE_IDEA_COMBINATIONS, houseIdeaKey, houseIdeaSelection } from '../src/lib/gallery/houseIdeas.ts'
-import { defaultBrief } from '../src/lib/model/brief.ts'
+import { MODERN_STYLES } from '../src/lib/model/facadeDesign.ts'
+import { defaultBrief, SELECTABLE_CHARACTERS } from '../src/lib/model/brief.ts'
+
+test('each style and modern design has its own local elevation',()=>{
+ const images=[...SELECTABLE_CHARACTERS,...MODERN_STYLES].map(id=>{
+  const svg=fs.readFileSync(new URL('../public/house-ideas/styles/'+id+'.svg',import.meta.url),'utf8')
+  assert.match(svg,/<svg /)
+  assert.doesNotMatch(svg,/<image\b/)
+  return svg
+ })
+ assert.equal(new Set(images).size,images.length)
+})
 
 test('all 240 house type/style/composition/layout/floor combinations have unambiguous image keys',()=>{
  assert.equal(HOUSE_IDEA_COMBINATIONS.length,240)
@@ -24,8 +35,9 @@ test('images describe only reference style choices, not a user plot, finish or p
 test('the Brief card has no architecture compiler, render action, WebGL viewer or generation controls',()=>{
  const source=fs.readFileSync(new URL('../src/routes/brief/HouseIdeaPreview.tsx',import.meta.url),'utf8')
  for(const forbidden of ['useBlender','houseIdeaPlan','HouseIdeaViewport','<Canvas','Generate Blender preview','createBuildingModel'])assert.ok(!source.includes(forbidden),forbidden)
- assert.match(source,/\/house-ideas\/manifest.json/)
- assert.match(source,/Blender design example/)
+ assert.ok(source.includes('/house-ideas/styles/'))
+ assert.ok(!source.includes('manifest.json'))
+ assert.match(source,/Elevation study/)
 })
 test('published images are actual completed Blender outputs with a source identity; unavailable choices have no fake image',()=>{
  const manifest=JSON.parse(fs.readFileSync(new URL('../public/house-ideas/manifest.json',import.meta.url),'utf8'))

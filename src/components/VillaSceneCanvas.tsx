@@ -95,10 +95,11 @@ export function VillaSceneCanvas({ children, onCreated, onError, realistic=false
     background?: 'studio' | 'white';
     raytrace?:{revision:string;quality:RaytraceQuality;onStatus:(status:RaytraceStatus)=>void};
 }) {
-    const dpr = window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches ? 1 : DPR
+    const shadowSpan=Math.max(35,Math.min(90,(massingSpan??30)*1.5))
+    const dpr = window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches ? Math.min(2, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(1800000 / (window.innerWidth * window.innerHeight)))) : DPR
     return <ModelBoundary onError={onError}><Canvas frameloop="demand" shadows dpr={dpr} gl={GL} camera={CAMERA} onCreated={state=>{state.gl.toneMapping=realistic?AgXToneMapping:ACESFilmicToneMapping;state.gl.toneMappingExposure=1;state.gl.outputColorSpace=SRGBColorSpace;state.gl.shadowMap.type=PCFShadowMap;onCreated?.(state)}}>
  {!realistic&&(background==='white'?<color attach="background" args={['#ffffff']}/>:<StudioBackground/>)}<hemisphereLight args={['#e5efff','#b4a18b',realistic?.08:.65]}/>
- <directionalLight color={sun?.color ?? (golden?'#ffd19c':'#fff2df')} position={sun?.position ?? (golden?[35,12,-25]:[14, 24, -16])} intensity={sun?.sun ?? (realistic?(golden?1.2:2):(golden?2:2.5))} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-45} shadow-camera-right={45} shadow-camera-top={45} shadow-camera-bottom={-45} shadow-camera-far={150} shadow-bias={-.0002} shadow-normalBias={.025}/>
+ <directionalLight color={sun?.color ?? (golden?'#ffd19c':'#fff2df')} position={sun?.position ?? (golden?[35,12,-25]:[14, 24, -16])} intensity={sun?.sun ?? (realistic?(golden?1.2:2):(golden?2:2.5))} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-shadowSpan} shadow-camera-right={shadowSpan} shadow-camera-top={shadowSpan} shadow-camera-bottom={-shadowSpan} shadow-radius={sun?.dusk?3:1.8} shadow-camera-far={150} shadow-bias={-.0002} shadow-normalBias={.025}/>
  <directionalLight color="#dce8ff" position={[-18,10,12]} intensity={realistic?.1:.65}/>
  <Suspense fallback={null}>{!realistic&&<StudioReflections />}{children}</Suspense><OrbitControls makeDefault minPolarAngle={0} maxPolarAngle={Math.PI / 2}
    {...(massingSpan ? { ...MASSING_ORBIT_MOTION, minDistance: Math.max(1, massingSpan * 0.12), maxDistance: Math.max(75, massingSpan * 4) } : {})}/>

@@ -4,6 +4,7 @@ import {Link} from 'react-router-dom'
 import { resolveSpecification } from '@/lib/cost/catalogue.ts'
 import { FurnitureReview } from './RoomPanel.tsx'
 import { useState } from 'react'
+import {STYLE_PRESETS,stylePreset} from '@/lib/model/stylePresets.ts'
 import {ModernDesignCards} from '@/components/ModernDesignCards.tsx'
 import {automaticFacadeDesign, isModernStyle} from '@/lib/model/facadeDesign.ts'
 import { MODERN_COMPOSITION_CHOICES, type ModernComposition } from '@/lib/model/modernCompositions.ts'
@@ -729,9 +730,9 @@ export function StyleStep() {
     <div className="max-w-2xl space-y-10">
       <div className="space-y-4">
         <div>
-          <span className="label">{translateUi("Typology")}</span>
+          <span className="label">{translateUi("House type")}</span>
           <p className="mt-1 text-sm text-ink-dim">
-            {translateUi("The scale and massing grammar of the house.")}</p>
+            {translateUi("Choose the size of home you want.")}</p>
         </div>
         <CardChoice
           value={brief.project.buildingType}
@@ -740,12 +741,12 @@ export function StyleStep() {
             {
               value: 'villa',
               title: BUILDING_TYPE_LABEL.villa,
-              body: 'A single-family home sized to the brief. Compact block or split wings, ground-only through G+3.',
+              body: 'A compact family home with up to four floors.',
             },
             {
               value: 'large-villa',
               title: BUILDING_TYPE_LABEL['large-villa'],
-              body: 'A grander home — wider footprint, more generous rooms, a central courtyard or second wing when the plot allows, deep roof overhangs.',
+              body: 'Larger rooms with space for a courtyard or second wing if the plot allows.',
             },
           ]}
         />
@@ -756,13 +757,18 @@ export function StyleStep() {
 
       <div className="space-y-4">
         <div>
-          <span className="label">{translateUi("Character")}</span>
+          <span className="label">{translateUi("House style")}</span>
           <p className="mt-1 text-sm text-ink-dim">
-            {translateUi("A design constraint, not a label — it drives elevation vocabulary, shade and roof expression.")}</p>
+            {translateUi("Your choice changes the roof, shade and exterior.")}</p>
         </div>
         <CardChoice
           value={brief.style.character}
-          onChange={(v) => edit((b) => { b.style.character = v
+          onChange={(v) => edit((b) => {
+            const preset=stylePreset(v)
+            if(preset||stylePreset(b.style.character)){
+              b.facadeDesign={...automaticFacadeDesign(41,b.facadeDesign),facadeStyle:'MIXED',accent:preset?.accent,materialPalette:preset?.materialPalette??'selected'}
+            }
+            b.style.character = v
             if(v==='modern-box'&&!isModernStyle(b.facadeDesign?.facadeStyle)) b.facadeDesign={...automaticFacadeDesign(41,b.facadeDesign),facadeStyle:'cantilever_modern'}
             if(v!=='modern-box'){
               delete b.style.composition
@@ -807,7 +813,9 @@ export function StyleStep() {
         )}
         </div>
 
-      <Field label="Design personality" hint="Sets the composition bias while preserving the same structural plan">
+      <details className="border-t border-line pt-3">
+        <summary className="cursor-pointer py-2 text-sm font-medium">{translateUi("More options")}</summary>
+      <Field label="Design personality" hint="Change the look while keeping the floor plan">
         <Segmented
           value={brief.style.personality}
           onChange={(v) => edit((b) => void (b.style.personality = v))}
@@ -830,11 +838,13 @@ export function StyleStep() {
           />
         </Field>
       </div>
+      </details>
     </div>
   )
 }
 
 const CHARACTER_DETAILS: Record<typeof SELECTABLE_CHARACTERS[number], { title: string; body: string }> = {
+  ...STYLE_PRESETS,
   'coastal-bungalow':{title:'Coastal Bungalow',body:'Terracotta hip roofs, lime-plaster walls, timber shutters and a shaded verandah.'},
   'tropical-beach-villa':{title:'Tropical Beach Villa',body:'Low white volumes, wide eaves, warm timber screens and shaded decks.'},
   'modern-box': { title: 'Modern Box', body: 'Crisp white boxes, the upper floor oversailing full-height glass, glass rails and a roof terrace.' },

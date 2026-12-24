@@ -7,7 +7,7 @@ import { measuredPlanSchema, measuredFloorsSchema } from '@/lib/existing/survey.
 import { selectAdaptiveVilla } from '@/lib/engine/fingerprint/AdaptiveVillaSearch.ts'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { Capacitor } from '@capacitor/core'
+
 import { immer } from 'zustand/middleware/immer'
 import { compile, type CanonicalModel } from '@/lib/model/canonical.ts'
 import { briefSchema, defaultBrief, geometryBrief, parseStoredBrief, type Brief } from '@/lib/model/brief.ts'
@@ -21,8 +21,8 @@ import {
   type Design,
   type MassingType,
 } from '@/lib/engine/index.ts'
-import { distinctDirectionPlans } from '@/lib/engine/generate.ts'
-import { modernCompositionTitle, MODERN_DIRECTION_COMPOSITIONS } from '@/lib/model/modernCompositions.ts'
+import { distinctDirectionPlans, distinctGeometry } from '@/lib/engine/generate.ts'
+import { modernCompositionTitle, MODERN_COMPOSITIONS, MODERN_DIRECTION_COMPOSITIONS } from '@/lib/model/modernCompositions.ts'
 import {horizontalPlan} from '@/lib/engine/planner/directionFrontage.ts'
 import { SITE_FORM_VERSION, parseFormVersion } from '@/lib/engine/siteForm.ts'
 import { expandBalconyArea } from '@/lib/engine/balconyExtent.ts'
@@ -114,7 +114,7 @@ export function parsePinned(v: unknown): PinnedDir | null {
       const recipe=o.recipe as Record<string,unknown>|undefined
       const parsedRecipe=recipe && recipe.version==='resplan-ridge-retrieval-v1' && Number.isSafeInteger(recipe.seed) &&
         ['rectangular','stepped','l-shape','courtyard','twin-wing','u-wing','courtyard-ring','pavilion'].includes(String(recipe.family))
-        ? {family:recipe.family,seed:recipe.seed,version:recipe.version,...(recipe.frontage==='wide'?{frontage:'wide'}:{})} as Design['planRecipe'] : undefined
+        ? {family:recipe.family,seed:recipe.seed,version:recipe.version,...(['street','garden','side','gallery'].includes(String(recipe.arrangement))?{arrangement:recipe.arrangement}:{}),...(recipe.composition==='auto'||MODERN_COMPOSITIONS.some(id=>id===recipe.composition)?{composition:recipe.composition}:{}),...(recipe.frontage==='wide'?{frontage:'wide'}:{})} as Design['planRecipe'] : undefined
       return { massing: o.massing as MassingType, seed: o.seed,
         ...(o.setbackBalcony===true?{setbackBalcony:true}:{}),
         ...(o.balconyExtent==='full-slab'?{balconyExtent:'full-slab' as const}:{}),
@@ -378,10 +378,10 @@ function runPlanOp(get: () => StudioState, set: Setter, run: (layout: LayoutDoc,
 
 function newProjectBrief(): Brief {
  const brief=defaultBrief()
- if (Capacitor.isNativePlatform()) {
-   brief.site.plotWidth = 18
-   brief.site.plotDepth = 24
- }
+ // The sample programme needs space for its detached parking and stair.
+ // Only initialise new projects. User measurements and saved briefs take precedence.
+ brief.site.plotWidth = 18
+ brief.site.plotDepth = 24
  if(brief.style.character==='modern-box') brief.facadeDesign={...automaticFacadeDesign(41),facadeStyle:'cantilever_modern'}
  return brief
 }
@@ -425,7 +425,7 @@ export function computeDirections(cur: DirectionsInput, progress?: (value:number
           // the pinned plan takes the first slot; drop the same plan from the rest
           const same = plans.findIndex((p) => planFingerprint(p.plan).key===planFingerprint(pinnedSource.plan).key)
           if(same>=0)plans.splice(same,1)
-          for(let j=plans.length-1;j>=0;j--)if(planFingerprint(plans[j].plan).key===planFingerprint(pinnedSource.plan).key)plans.splice(j,1)
+          for(let j=plans.length-1;j>=0;j--)if(!distinctGeometry(plans[j].plan,pinnedSource.plan))plans.splice(j,1)
         } else debug.push(...replay.debug)
       }
     }

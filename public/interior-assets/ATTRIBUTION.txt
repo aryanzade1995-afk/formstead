@@ -206,3 +206,18 @@ Source: user-supplied Sofa set.blend
 Author and redistribution licence not supplied/verified. No open licence is asserted.
 Prepared for this local project at the user's request. Confirm rights before publishing these assets.
 Adaptations: individual-object extraction, triangle/texture budgets, PBR materials, Y-up metre normalization and selected-finish binding.
+
+Studio desk — SirOccor
+CC-BY-3.0 https://creativecommons.org/licenses/by/3.0/
+https://www.sweethome3d.com/wp-content/themes/sweet-home-3d/theme/assets/models/blendswap-cc-by/simpleDesk.zip
+Licence notice: /interior-assets/studio-desk/LICENSE.txt
+
+Leaf chair — voodoc
+CC-BY-3.0 https://creativecommons.org/licenses/by/3.0/
+https://www.sweethome3d.com/wp-content/themes/sweet-home-3d/theme/assets/models/blendswap-cc-by/leaf_chair.zip
+Licence notice: /interior-assets/leaf-chair/LICENSE.txt
+
+Café table — voodoc
+CC-BY-3.0 https://creativecommons.org/licenses/by/3.0/
+https://www.sweethome3d.com/wp-content/themes/sweet-home-3d/theme/assets/models/blendswap-cc-by/cafe_set_mota_table.zip
+Licence notice: /interior-assets/cafe-table/LICENSE.txt

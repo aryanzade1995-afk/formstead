@@ -10,13 +10,15 @@ import { RoomAudioPlayer, unlockRoomNarration } from '@/lib/walkthrough/roomAudi
 import { GuideSpeechSession, type GuideSpeechEnvironment } from '@/lib/walkthrough/guideSpeech.ts'
 import type { WalkthroughAppearancePayload, WalkthroughGeometryPayload } from '@/lib/walkthrough/delivery.ts'
 
-export function RoomNarration({ metadata, appearance, walking, roomId, onReview }: {
-  metadata: WalkthroughGeometryPayload['metadata']; appearance?: WalkthroughAppearancePayload; walking: boolean; roomId?: string; onReview?: () => void;
+export function RoomNarration({ metadata, appearance, walking, roomId, onReview, touring, onBusy }: {
+  metadata: WalkthroughGeometryPayload['metadata']; appearance?: WalkthroughAppearancePayload; walking: boolean; roomId?: string; onReview?: () => void; touring?:boolean; onBusy?:(busy:boolean)=>void;
 }) {
   const language = useLanguage(s => s.language)
   const voiceLanguage=useNarrationPreferences(s=>s.language),setVoiceLanguage=useNarrationPreferences(s=>s.setLanguage)
   const enabled=useNarrationPreferences(s=>s.enabled),setEnabled=useNarrationPreferences(s=>s.setEnabled)
   const [replay, setReplay] = useState(0), [status, setStatus] = useState<'idle' | 'preparing' | 'speaking' | 'unavailable'>('idle')
+  useEffect(()=>{if(touring)setReplay(n=>n+1)},[touring])
+  useEffect(()=>{onBusy?.(walking && enabled && (status==='preparing'||status==='speaking'))},[walking,enabled,status,onBusy])
   const [analysis, setAnalysis] = useState<{ key: string; suggestion: DesignSuggestion; ai: boolean } | null>(null)
   const [dismissed, setDismissed] = useState('')
   const [expandedFor, setExpandedFor] = useState('')
@@ -75,7 +77,11 @@ export function RoomNarration({ metadata, appearance, walking, roomId, onReview 
       if(localVoice){speech.speak(description,'mr');return}
       progress('preparing')
       void playNarrationClips(context,player,controller.signal,progress)
-        .catch(()=>{if(active&&!controller.signal.aborted)setStatus('unavailable')}).finally(()=>clearTimeout(preparation))
+        .catch(()=>{
+          if(!active||controller.signal.aborted)return
+          if(window.speechSynthesis?.getVoices().some(v=>/^mr(?:-|$)/i.test(v.lang)))speech.speak(description,'mr')
+          else setStatus('unavailable')
+        }).finally(()=>clearTimeout(preparation))
     }, immediate?0:250)
     return () => { active = false; clearTimeout(timer); clearTimeout(preparation); controller.abort(); stop() }
   }, [walking, enabled, key, replay, voiceLanguage, context, description, player, speech, stop])

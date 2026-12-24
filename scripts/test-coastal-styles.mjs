@@ -49,7 +49,7 @@ test('both coastal styles generate valid 18x24 plans and exportable distinct roo
   for(let seed=0;seed<12;seed++)assert.equal(deriveDesignDNA('same-brief',seed,character,'rectangular','bold').styleFamily,character)
  }
  assert.notEqual(signatures[0],signatures[1])
- assert.equal(SELECTABLE_CHARACTERS.length,5)
+ assert.equal(SELECTABLE_CHARACTERS.length,12)
 })
 test('the existing three themes retain their pre-change contents and legacy briefs still parse',()=>{
  const hashes={'modern-box':'26875ea9e0c8d67d60d10608d55acd27c65e4b06a49945a8579c6eedfc845496','contemporary-indian':'d54cf2d7d6501a98a7fdc734b10abde537cbbb66274f96d0463bc9882db43fa5','courtyard-indian':'2dfe38183afd97de1910f492e4e1f4c392ee328cc68c5b8fe662f512e980c66e'}

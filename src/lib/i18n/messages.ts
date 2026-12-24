@@ -1881,11 +1881,15 @@ export const messages: Record<string, readonly [string, string]> = {
     "भूतल की प्राथमिकताएँ",
     "तळमजल्यावरील प्राधान्ये"
   ],
+  "House type": ["घर का प्रकार", "घराचा प्रकार"],
+  "House style": ["घर की शैली", "घराची शैली"],
+  "Style preview": ["शैली की झलक", "शैलीची झलक"],
+  "Style example · Layout and floors may vary": ["शैली का उदाहरण · नक्शा और मंज़िलें अलग हो सकती हैं", "शैलीचे उदाहरण · आराखडा आणि मजले बदलू शकतात"],
   "Typology": [
     "भवन का प्रकार",
     "इमारतीचा प्रकार"
   ],
-  "The scale and massing grammar of the house.": [
+  "Choose the size of home you want.": [
     "घर का पैमाना और भवन की मांडणी।",
     "घराचे प्रमाण व इमारतीची मांडणी."
   ],
@@ -1893,7 +1897,7 @@ export const messages: Record<string, readonly [string, string]> = {
     "रूप",
     "स्वरूप"
   ],
-  "A design constraint, not a label — it drives elevation vocabulary, shade and roof expression.": [
+  "Your choice changes the roof, shade and exterior.": [
     "यह डिज़ाइन की शर्त है — सामने का रूप, छाया और छत इसी से तय होते हैं।",
     "ही डिझाइनची अट आहे — दर्शनी रूप, सावली व छप्पर यावरून ठरते."
   ],
@@ -4653,11 +4657,11 @@ export const messages: Record<string, readonly [string, string]> = {
     "गेट सहित सीमा की दीवार",
     "फाटकासह सीमाभिंत"
   ],
-  "A single-family home sized to the brief. Compact block or split wings, ground-only through G+3.": [
+  "A compact family home with up to four floors.": [
     "ज़रूरतों के अनुसार एक परिवार का घर। छोटा ब्लॉक या अलग विंग, भूतल से G+3 तक।",
     "गरजांनुसार एका कुटुंबाचे घर. आटोपशीर खंड किंवा स्वतंत्र विंग, तळमजल्यापासून G+3 पर्यंत."
   ],
-  "A grander home — wider footprint, more generous rooms, a central courtyard or second wing when the plot allows, deep roof overhangs.": [
+  "Larger rooms with space for a courtyard or second wing if the plot allows.": [
     "अधिक विशाल घर — चौड़ा भवन आकार, बड़े कमरे, प्लॉट के अनुसार बीच में आँगन या दूसरी विंग और गहरी छज्जे वाली छत।",
     "अधिक प्रशस्त घर — रुंद आकार, मोठ्या खोल्या, भूखंडानुसार मधले अंगण किंवा दुसरी विंग व खोल छज्जे."
   ],
@@ -4669,7 +4673,7 @@ export const messages: Record<string, readonly [string, string]> = {
     "डिज़ाइन का स्वभाव",
     "डिझाइनचा स्वभाव"
   ],
-  "Sets the composition bias while preserving the same structural plan": [
+  "Change the look while keeping the floor plan": [
     "उसी संरचनात्मक नक्शे पर रचना की पसंद तय करता है",
     "त्याच संरचनात्मक आराखड्यावर रचनेची पसंती ठरवतो"
   ],

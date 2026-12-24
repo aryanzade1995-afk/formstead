@@ -51,7 +51,7 @@ test('simultaneous identical advice requests share one inference job',async()=>{
  assert.deepEqual(a,b);assert.equal(calls,1)
 })
 test('faster direction images never reduce final villa render settings',()=>{
- assert.deepEqual(directionRenderOptions({exact:true,directionPreview:true,quality:'preview'}),['--samples','16','--resolution','960x720'])
+ assert.deepEqual(directionRenderOptions({exact:true,directionPreview:true,quality:'preview'}),['--samples','24','--resolution','1200x900'])
  for(const request of [{quality:'final',exact:true,directionPreview:true},{quality:'preview',exact:true},{quality:'preview',directionPreview:true}])assert.deepEqual(directionRenderOptions(request),[])
 })
 

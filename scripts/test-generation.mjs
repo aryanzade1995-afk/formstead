@@ -221,7 +221,8 @@ test('reference cues guide details without changing the chosen style or plan', (
 })
 
 test('new 3D designs stay in the five chosen styles, even with bold variation and a reference', () => {
-  assert.deepEqual([...SELECTABLE_CHARACTERS], ['modern-box', 'contemporary-indian', 'courtyard-indian', 'coastal-bungalow', 'tropical-beach-villa'])
+  assert.equal(new Set(SELECTABLE_CHARACTERS).size,12)
+  assert.deepEqual(SELECTABLE_CHARACTERS.slice(0,5), ['modern-box', 'contemporary-indian', 'courtyard-indian', 'coastal-bungalow', 'tropical-beach-villa'])
   const families = { 'modern-box': 'modern-box', 'contemporary-indian': 'contemporary-indian',
     'courtyard-indian': 'courtyard-modern', 'coastal-bungalow':'coastal-bungalow', 'tropical-beach-villa':'tropical-beach-villa' }
   const reference = parseInspirationPreferences({ styleFamily: 'tropical-modern', materialPalette: 'tropical-cream' })

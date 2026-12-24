@@ -353,7 +353,9 @@ def main(argv):
     if args.direction_image:
         if args.render:
             export_glb(glb)
+        from visualization.direction_studio import prepare_direction_studio
         bpy.context.scene.camera = bpy.data.objects['HeroPerspectiveCamera']
+        prepare_direction_studio(bpy.context.scene)
         bpy.context.scene.render.filepath = str(out_dir / f'{args.name}_hero.png')
         bpy.ops.render.render(write_still=True)
         manifest['renders']={'HeroPerspectiveCamera':bpy.context.scene.render.filepath}

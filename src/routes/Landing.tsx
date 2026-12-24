@@ -25,10 +25,10 @@ export function Landing() {
   useLanguage(s => s.language);
 
   return (
-    <div className="mx-auto max-w-[1400px] px-6 md:px-10">
-      <section className="grid min-w-0 grid-cols-1 items-center gap-14 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:py-24">
+    <div className="mx-auto max-w-[1400px] px-5 sm:px-6 md:px-10">
+      <section className="grid min-w-0 grid-cols-1 items-center gap-9 py-8 sm:gap-14 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:py-24">
         <div className="min-w-0">
-          <div className="mb-8 flex items-center gap-3">
+          <div className="mb-5 sm:mb-8 flex items-center gap-3">
             <span className="h-px w-8 bg-accent" />
             <span className="label text-accent">{translateUi("AI House Feasibility Studio")}</span>
           </div>
@@ -37,15 +37,14 @@ export function Landing() {
             {translateUi("Draw the house before the headache")}<span className="text-accent">.</span>
           </h1>
 
-          <p className="mt-7 max-w-lg text-lg leading-relaxed text-ink-dim">
+          <p className="mt-4 sm:mt-7 max-w-lg text-base sm:text-lg leading-relaxed text-ink-dim">
             {translateUi("Explore ideas. Test constraints. Validate feasibility — measured, costed and checked against your plot before you commit.")}</p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-5">
-            <ButtonLink to="/start">
+          <div className="mt-6 sm:mt-9 flex flex-wrap items-center gap-5">
+            <ButtonLink to="/start" className="max-sm:w-full max-sm:min-h-12">
               {translateUi("Start a project")}<ArrowRight size={14} strokeWidth={2.5} />
             </ButtonLink>
-            <ButtonLink to="/start" variant="quiet">
-              {translateUi("See the evidence")}</ButtonLink>
+
           </div>
         </div>
 
@@ -64,7 +63,7 @@ export function Landing() {
         ))}
       </section>
 
-      <section className="border-t border-line py-16 text-center">
+      <section className="border-t border-line py-8 sm:py-16 text-center">
         <p className="label mx-auto">{translateUi("Concept & feasibility only — a licensed architect and engineers must verify before permits")}</p>
       </section>
     </div>

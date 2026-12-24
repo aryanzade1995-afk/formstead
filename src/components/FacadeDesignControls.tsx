@@ -2,14 +2,22 @@ import {EXTERIOR_PALETTES} from '@/lib/model/exteriorPalette.ts'
 import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {Shuffle} from 'lucide-react'
-import {FACADE_DESIGNS,MODERN_DESIGNS,MODERN_STYLES,isModernStyle,type FacadeDesign} from '@/lib/model/facadeDesign.ts'
+import {FACADE_LIBRARY,FACADE_DESIGNS,MODERN_DESIGNS,MODERN_STYLES,isModernStyle,type FacadeDesign} from '@/lib/model/facadeDesign.ts'
 import type {FacadeVariation} from '@/lib/engine/facade/variations.ts'
 import {newDesignSeed} from '@/lib/newDesignSeed.ts'
 
 export function FacadeDesignControls({value,model,onChange,onRender,busy,rendered,modern}:{modern:boolean;value:FacadeDesign;model:FacadeVariation|null;onChange:(v:FacadeDesign)=>void;onRender:()=>void;busy:boolean;rendered:boolean}){
  const [seed,setSeed]=useState<string|null>(null)
+ const [locks,setLocks]=useState({accent:false,materialPalette:false,facadeVariation:false})
  const explicit=isModernStyle(value.facadeStyle)
  const update=(patch:Partial<FacadeDesign>)=>onChange({...value,...patch})
+ const remix=()=>{
+   const facadeSeed=newDesignSeed(value.facadeSeed)
+   const assembly=FACADE_LIBRARY[facadeSeed%FACADE_LIBRARY.length]
+   update({facadeSeed,accent:locks.accent?value.accent:assembly.recipe,
+     materialPalette:locks.materialPalette?value.materialPalette:assembly.materialPalette,
+     facadeVariation:locks.facadeVariation?value.facadeVariation:assembly.facadeVariation})
+ }
  const field='min-h-11 w-full border border-line bg-bg px-3 text-sm'
  return <div className="mt-4 border border-line bg-bg p-4">
   {modern&&<label className="mb-4 block max-w-sm text-sm">Modern house design
@@ -22,6 +30,17 @@ export function FacadeDesignControls({value,model,onChange,onRender,busy,rendere
    <div><h3 className="text-sm font-medium">{explicit?'Design variation':'Facade mix'}</h3><p className="mt-1 text-xs text-ink-dim">{explicit?'Vary the detailing within this design.':`${model?.styles?.length??0} designs combined automatically · Saved with your house`}</p></div>
    <button type="button" onClick={()=>update({facadeSeed:newDesignSeed(value.facadeSeed)})} className="inline-flex min-h-11 items-center gap-2 border border-line px-4 text-sm hover:bg-bg-inset"><Shuffle size={15} aria-hidden="true"/>Shuffle facade</button>
   </div>
+  {!explicit&&<details className="my-3 border-y border-line py-3">
+   <summary className="cursor-pointer text-sm">Customise the mix</summary>
+   <label className="mt-3 block text-xs">Preferred facade detail
+    <select className={field} value={value.accent??''} onChange={e=>update({accent:(e.target.value||undefined) as FacadeDesign['accent']})}>
+     <option value="">Automatic</option>{FACADE_DESIGNS.map(([id,name])=><option key={id} value={id}>{name}</option>)}
+    </select>
+   </label>
+   <p className="my-2 text-xs text-ink-dim">Keep these settings when remixing. Details need a clear wall bay.</p>
+   <div className="flex flex-wrap gap-3">{(['accent','materialPalette','facadeVariation'] as const).map((k,i)=><label className="flex min-h-10 items-center gap-2 text-xs" key={k}><input type="checkbox" checked={locks[k]} onChange={()=>setLocks(old=>({...old,[k]:!old[k]}))}/>{['Detail preference','Materials','Intensity'][i]}</label>)}</div>
+   <button type="button" disabled={busy} className="min-h-11 bg-ink px-4 text-sm text-bg" onClick={remix}>Remix unlocked settings</button>
+  </details>}
   <ul aria-label="Combined facade designs" className="mt-3 flex flex-wrap gap-2">
    {model?.styles?.map(id=><li key={id} className="border border-line bg-bg-inset px-2 py-1 text-[11px] text-ink-dim">{FACADE_DESIGNS.find(d=>d[0]===id)?.[1]}</li>)}
   </ul>

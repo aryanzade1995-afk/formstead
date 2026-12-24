@@ -16,11 +16,17 @@ export const MODERN_DESIGNS: Record<ModernStyle, {name:string; description:strin
  asymmetric_roof_modern: {name:'Asymmetric Roof Modern', description:'A sloping roof shelters the upper balcony where the plan has room.'},
 }
 export const isModernStyle = (style?:string): style is ModernStyle => MODERN_STYLES.some(id=>id===style)
+export const DETAIL_LEVELS = [.28,.55,.85] as const
+export const MATERIAL_SETS = ['selected','warm-timber','stone-metal','light-mineral'] as const
+// 120 parameterised assemblies, using the same collision checks as the mixed facade.
+export const FACADE_LIBRARY=FACADE_DESIGNS.flatMap(([recipe,label])=>
+ MATERIAL_SETS.flatMap(materialPalette=>DETAIL_LEVELS.map(facadeVariation=>({recipe,label,materialPalette,facadeVariation}))))
 export const facadeDesignSchema=z.object({
  version:z.literal(1).default(1),facadeStyle:z.enum(['MIXED','D01','D02','D03','D04','D05','D06','D07','D08','D09','D10',...MODERN_STYLES]).default('MIXED'),
  facadeSeed:z.number().int().min(0).max(4294967295),facadeVariation:z.number().min(0).max(1).default(.65),
  exteriorPalette:z.enum(['SAGE_LIMESTONE','TERRACOTTA_CREAM','SLATE_BLUE_OAK','CHARCOAL_WOOD_WHITE']).optional(),
- materialPalette:z.enum(['selected','warm-timber','stone-metal','light-mineral']).default('selected'),
+ accent:z.enum(['D01','D02','D03','D04','D05','D06','D07','D08','D09','D10']).optional(),
+ materialPalette:z.enum(MATERIAL_SETS).default('selected'),
 })
 export type FacadeDesign=z.infer<typeof facadeDesignSchema>
 export type FacadeRecipe=(typeof FACADE_DESIGNS)[number][0]

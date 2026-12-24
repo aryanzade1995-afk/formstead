@@ -349,6 +349,11 @@ function mixFacadeVariations(b:BuildingModel,zones:FacadeZone[],configuration:Fa
  const rng=makeRng(configuration.facadeSeed,`${b.planId}|facade-composition-v1`)
  const shuffled=FACADE_DESIGNS.map(d=>d[0])
  for(let i=shuffled.length-1;i>0;i--){const j=rng.int(0,i);[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+ // Prefer this detail where compatible. Unusable wall zones stay untouched.
+ if(configuration.accent){
+  shuffled.splice(shuffled.indexOf(configuration.accent),1)
+  shuffled.unshift(configuration.accent)
+ }
  const target=rng.int(5,6)
  let hosts=zones.filter(z=>z.wallId&&z.kind!=='VOID')
  // Small/simple houses can still have separate architectural bays; these

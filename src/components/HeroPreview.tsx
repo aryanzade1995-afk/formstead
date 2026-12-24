@@ -40,7 +40,7 @@ export function HeroPreview() {
       <div className="absolute -right-3 -top-3 h-full w-full rounded-[var(--radius-card)] border border-line" />
       <div className="absolute -right-1.5 -top-1.5 h-full w-full rounded-[var(--radius-card)] border border-line" />
 
-      <div className="relative grid min-w-0 grid-cols-1 gap-6 rounded-[var(--radius-card)] border border-line-strong bg-bg-raised/80 p-4 backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] sm:p-6">
+      <div className="relative grid min-w-0 grid-cols-1 gap-6 rounded-[var(--radius-card)] border border-line-strong bg-bg-raised p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] sm:p-6">
         {/* left: site summary */}
         <div className="space-y-5">
           <div className="label text-accent">{translateUi("Site summary")}</div>
@@ -178,7 +178,7 @@ function PlanSketch() {
         <path d="M60 292 H210" />
         <path d="M60 288 V296 M210 288 V296" />
       </g>
-      <text x="135" y="286" textAnchor="middle" className="fill-[var(--color-ink-faint)] font-mono" fontSize="7">
+      <text x="135" y="286" textAnchor="middle" className="fill-[var(--color-ink-faint)] font-mono" fontSize="10">
         {translateUi("18.20 M")}</text>
     </svg>
   )

@@ -3,8 +3,8 @@ import {resolve} from 'node:path'
 /** Card-only render settings; full/final villa requests keep their own quality. */
 export function directionRenderOptions(request){
  if(!(request.directionPreview===true&&request.exact===true&&request.quality==='preview'))return []
- const samples=process.env.VILLA_PREVIEW_SAMPLES||'16'
- const resolution=process.env.VILLA_PREVIEW_RESOLUTION||'960x720'
+ const samples=process.env.VILLA_PREVIEW_SAMPLES||'24'
+ const resolution=process.env.VILLA_PREVIEW_RESOLUTION||'1200x900'
  const engine=process.env.VILLA_HEADLESS_ENGINE?['--engine',process.env.VILLA_HEADLESS_ENGINE]:[]
  return ['--samples',samples,'--resolution',resolution,...engine]
 }

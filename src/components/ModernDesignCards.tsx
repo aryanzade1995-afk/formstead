@@ -6,14 +6,14 @@ function DesignImage({styleId}:{styleId:ModernStyle}) {
   const [failed,setFailed]=useState(false)
   return failed
     ? <span className="grid aspect-[16/10] place-items-center bg-bg-inset text-xs text-ink-dim">Preview unavailable</span>
-    : <img className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async" alt="" src={`/modern-house-designs/${styleId}.webp`} onError={()=>setFailed(true)}/>
+    : <img className="aspect-[3/2] w-full object-contain" loading="eager" decoding="async" alt="" src={`/house-ideas/styles/${styleId}.svg`} onError={()=>setFailed(true)}/>
 }
 
 export function ModernDesignCards({value,onChange}:{value?:string;onChange:(value:ModernStyle)=>void}) {
   const group=useId()
   return <fieldset className="min-w-0">
-    <legend className="font-display text-xl">Choose Your Modern House Design</legend>
-    <p className="mt-1 text-sm text-ink-dim">Explore four modern architectural styles. Select your preferred design to guide your home’s 3D appearance.</p>
+    <legend className="font-display text-xl">Modern house design</legend>
+
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
       {MODERN_STYLES.map(id=><label key={id} className="relative block cursor-pointer">
         <input className="peer sr-only" type="radio" name={group} checked={value===id} onChange={()=>onChange(id)} aria-label={MODERN_DESIGNS[id].name}/>

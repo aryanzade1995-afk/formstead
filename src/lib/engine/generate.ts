@@ -18,7 +18,8 @@ import { layoutChoices, layoutProgramme } from './planner/layoutChoices.ts'
 import { validate } from '../rules/index.ts'
 import { preferenceScore, strictVastuFailures, type PreferenceScore } from './score.ts'
 import { planFingerprint } from './planner/planFingerprint.ts'
-import { diversePlans } from './planner/planDiversity.ts'
+import {estimateBoq} from '../cost/boq.ts'
+import { planDistance } from './planner/planDiversity.ts'
 import { proposePlan } from './planner/ml/proposal.ts'
 import { SITE_FORM_VERSION, compositionFamilies, siteFamilyOrder, siteFormScore, type FormVersion } from './siteForm.ts'
 
@@ -147,9 +148,74 @@ export function generateDirections(model: CanonicalModel, inspiration?: Inspirat
 
 /** Explore plan variety before exterior novelty. The recorded seed is the
  * actual passing plan seed, so pinning never re-runs a different search. */
+// A translated copy or a different skin cannot earn another direction.
+// Compare public-room circulation in entrance-relative coordinates. Mirroring
+// the same floor or changing an upstairs partition cannot change this test.
+export function livingPattern(d:Design){
+  const rooms=d.floors[0].rooms
+  const living=rooms.find(r=>r.id==='living'||r.id==='livingDining')?.rect
+  const kitchen=rooms.find(r=>r.id==='kitchen')?.rect
+  if(!living||!kitchen)return null
+  const dx=living.x+living.w/2-kitchen.x-kitchen.w/2
+  const dy=living.y+living.h/2-kitchen.y-kitchen.h/2
+  const stair=rooms.find(r=>r.id==='stair')?.rect
+  const separation=stair?Math.abs(stair.x+stair.w/2-living.x-living.w/2):0
+  return Math.abs(dy)>Math.abs(dx)*.65?(dy>0?'front living':'garden living'):
+    separation<Math.abs(dx)*.5?'side living with stair':'side living opposite stair'
+}
+export function distinctGeometry(a:Design,b:Design){
+  const left=planFingerprint(a),right=planFingerprint(b)
+  const pattern=livingPattern(a)
+  if(pattern && pattern===livingPattern(b) && left.adjacencyHash===right.adjacencyHash && a.planFamily===b.planFamily)return false
+  if(left.key===right.key||planDistance(a,b)<=.1)return false
+  if(left.adjacencyHash===right.adjacencyHash){
+    // Compare room centres relative to the plate. A shifted or uniformly
+    // enlarged copy of the same arrangement cannot fill another card.
+    let moved=0
+    for(const [level,f] of a.floors.entries()){
+      const next=b.floors[level]
+      if(!next)continue
+      const position=(r:typeof f.rooms[number],box:typeof f.outline)=>[
+        (r.rect.x+r.rect.w/2-box.x)/box.w,(r.rect.y+r.rect.h/2-box.y)/box.h]
+      for(const room of f.rooms){
+        if(room.outdoor)continue
+        const match=next.rooms.find(r=>r.id===room.id)
+        if(!match){moved++;continue}
+        const [x,y]=position(room,f.outline),[u,v]=position(match,next.outline)
+        if(Math.hypot(x-u,y-v)>.08)moved++
+      }
+    }
+    if(moved<2)return false
+  }
+  return buildingShapeDifference(buildingShape(a),buildingShape(b))>=.12
+}
+
+// Concept ranking only. Support flags and window access are proxies, not engineering checks.
+function rankDirection(plan:Design,others:Design[]){
+  const rooms=plan.floors.flatMap(f=>f.rooms.filter(r=>!r.outdoor))
+  const privateRooms=rooms.filter(r=>r.zone==='private')
+  const entryRooms=plan.floors.flatMap(f=>f.openings.filter(o=>o.kind==='entry').flatMap(o=>o.rooms??[]))
+  const privacy=1-privateRooms.filter(r=>entryRooms.includes(r.id)).length/Math.max(1,privateRooms.length)
+  const sun=preferenceScore(plan).terms.filter(t=>t.group==='sun')
+  const daylight=sun.length?sun.filter(t=>t.value>0).length/sun.length:.5
+  const efficiency=Math.min(1,rooms.filter(r=>!/(stair|corridor|lobby)/i.test(r.name)).reduce((s,r)=>s+r.area,0)/Math.max(1,plan.builtAreaSqm))
+  const structure=plan.floors.some(f=>f.supportZones?.some(z=>z.review))?.5:1
+  const composition=others.some(p=>p.planFamily===plan.planFamily)?.4:1
+  const diversity=Math.min(1,...others.map(p=>planDistance(p,plan)*2))
+  const budget=plan.model.brief.budget?.amount
+  const cost=budget?Math.min(1,budget/Math.max(1,estimateBoq(plan).expected)):.5
+  const circulation=others.some(p=>livingPattern(p)===livingPattern(plan))?0:36
+  return circulation+20*composition+20*efficiency+15*diversity+15*daylight+10*structure+10*privacy+10*cost
+}
+
+type Arrangement=import('./planner/index.ts').Arrangement
+const zoning:Arrangement[]=['street','garden','side','gallery']
 export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?:FormVersion,onPlan?:(plan:Design,index:number)=>void,onSearch?:(attempt:number)=>void):{plan:Design;massing:MassingType;planSeed:number}[]{
   const minimum=model.floors.reduce((sum,f)=>sum+f.spaces.filter(s=>!s.outdoor).reduce((area,s)=>area+s.min,0),0)
   if(minimum>model.envelope.width*model.envelope.depth/1e6*model.floors.length)return []
+  const character=model.brief.style.character
+  const gardenFirst=['tropical-beach-villa','resort-luxury','kerala-contemporary','minimal-indian'].includes(character)
+  const order:Arrangement[]=gardenFirst?['garden','street','gallery','side']:zoning
   let attempts = 0
   const reportAttempt = () => {
     attempts++
@@ -162,20 +228,31 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
       const brief=structuredClone(model.brief)
       if(composition)brief.style.composition=composition;else delete brief.style.composition
       const variant=compile(brief),families=compositionFamilies(variant)??['rectangular','stepped','l-shape'] as PlateFamily[]
+      const eligible:Design[]=[]
       for(let attempt=0;attempt<24;attempt++) {
         reportAttempt()
         const seed=model.brief.variation+(round*16+Math.floor(attempt/families.length))*7919
         const family=families[attempt%families.length]
         const frontage=wide?'wide' as const:undefined
-        const plan=generateOne(variant,family,seed,variant.seed.split('-')[0],false,true,undefined,formVersion,frontage)
+        const slot=proposals.length%4
+        const arrangement=order[(slot+Math.floor(attempt/6))%4]
+        const plan=generateOne(variant,family,seed,variant.seed.split('-')[0],false,true,undefined,formVersion,frontage,arrangement)
         if(!plan)continue
-        plan.planSeed=seed;plan.planRecipe={family,seed,version:'resplan-ridge-retrieval-v1',...(frontage?{frontage}:{})}
+        plan.planSeed=seed;plan.planRecipe={family,seed,arrangement,composition:composition??'auto',version:'resplan-ridge-retrieval-v1',...(frontage?{frontage}:{})}
         if(!frontFacingPlan(plan)||wide&&!horizontalPlan(plan)||!validate(plan).hardChecksPass)continue
         if(composition==='offset-box'&&!plan.floors.some(f=>f.supportZones?.some(z=>z.review)))continue
-        const shape=buildingShape(plan)
-        if(proposals.some(p=>buildingShapeDifference(buildingShape(p.plan),shape)<.08))continue
-        return plan
+        if(proposals.some(p=>!distinctGeometry(p.plan,plan)))continue
+        if(!proposals.length)return plan
+        if(proposals.some(p=>livingPattern(p.plan)===livingPattern(plan))){
+          // Keep a validated fallback while trying every arrangement on tight sites.
+          if(!eligible.length)eligible.push(plan)
+          continue
+        }
+        eligible.push(plan)
+        if(eligible.length>=3 || attempt>=6)break
       }
+      const previous=proposals.map(p=>p.plan)
+      return eligible.map(plan=>({plan,score:rankDirection(plan,previous)})).sort((a,b)=>b.score-a.score)[0]?.plan
     }
     const commit=(plan:Design,index=proposals.length)=>{
       proposals[index]={plan,massing:plan.massingType,planSeed:plan.planSeed!};onPlan?.(plan,index)
@@ -210,27 +287,58 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
   }
   const plans:{plan:Design;massing:MassingType;planSeed:number}[]=[],seen=new Set<string>()
   const wants=directionPlans(model,count*8,formVersion)
+  // Prioritise outward rooms on coastal plots, inward galleries for courtyard
+  // briefs and articulated wings for screened and tropical houses.
+  const preferred:Partial<Record<typeof character,PlateFamily[]>>={
+    'contemporary-indian':['l-shape','stepped','u-wing','twin-wing'],
+    'kerala-contemporary':['pavilion','courtyard-ring','l-shape','stepped'],
+    'coastal-bungalow':['rectangular','twin-wing','stepped','l-shape'],
+    'tropical-beach-villa':['u-wing','l-shape','pavilion','courtyard'],
+    'urban-premium':['stepped','rectangular','l-shape','twin-wing'],
+    'minimal-indian':['rectangular','courtyard','twin-wing','l-shape'],
+    'resort-luxury':['pavilion','u-wing','courtyard-ring','l-shape'],
+    'neo-classical':['twin-wing','rectangular','courtyard-ring','stepped'],
+    'luxury-indian':['stepped','pavilion','twin-wing','l-shape'],
+    'modern-indian':['courtyard-ring','u-wing','courtyard','stepped']
+  }
+  const menu=model.brief.style.massing==='auto'&&!model.brief.rooms.priorities.courtyard?preferred[character]:undefined
   const add=(plan:Design|null)=>{
     if(!plan||!frontFacingPlan(plan)||!validate(plan).hardChecksPass)return
     const fingerprint=planFingerprint(plan)
-    if(seen.has(fingerprint.key))return
+    if(seen.has(fingerprint.key)||plans.some(p=>!distinctGeometry(p.plan,plan)))return
     seen.add(fingerprint.key);plans.push({plan,massing:plan.massingType,planSeed:plan.planSeed??plan.dna.seed})
   }
-  // Put real wide, street-facing geometry into the candidate pool first.
-  for(const want of wants.slice(0,16)){
-    reportAttempt()
-    const plan=generateOne(model,want.family,want.seed,model.seed.split('-')[0],false,true,undefined,formVersion,'wide')
-    if(plan&&horizontalPlan(plan)){plan.planSeed=want.seed;plan.planRecipe={family:want.family,seed:want.seed,version:'resplan-ridge-retrieval-v1',frontage:'wide'};add(plan)}
-    if(plans.filter(p=>horizontalPlan(p.plan)).length>=2)break
+  // Search distinct circulation patterns before varying a successful one.
+  for(const [slot,arrangement] of order.entries()){
+    if(plans.length>=count)break
+    const wide=slot<2
+    const previous=plans.map(p=>p.plan)
+    const options=menu?[
+      ...menu.map((_,i)=>({family:menu[(slot+i)%menu.length],seed:model.brief.variation})),...wants
+    ]:wants
+    const choices:Design[]=[]
+    for(const want of options.slice(0,12)){
+      reportAttempt()
+      const seed=want.seed+slot*104729
+      const family=want.family
+      const frontage=wide?'wide' as const:undefined
+      const plan=generateOne(model,family,seed,model.seed.split('-')[0],false,true,undefined,formVersion,frontage,arrangement)
+      if(!plan||wide&&!horizontalPlan(plan))continue
+      plan.planSeed=seed
+      plan.planRecipe={family,seed,arrangement,version:'resplan-ridge-retrieval-v1',...(frontage?{frontage}:{})}
+      if(!frontFacingPlan(plan)||!validate(plan).hardChecksPass||plans.some(p=>!distinctGeometry(p.plan,plan)))continue
+      choices.push(plan)
+      if(!plans.some(p=>p.plan.planFamily===plan.planFamily||livingPattern(p.plan)===livingPattern(plan))||choices.length>=4)break
+    }
+    const best=choices.map(plan=>({plan,score:rankDirection(plan,previous)})).sort((a,b)=>b.score-a.score)[0]
+    if(best)add(best.plan)
   }
-  // Test single concrete recipes, rather than nesting a full 12-candidate
-  // generate() search inside every diversity candidate. Preserve exact replay.
-  for(const want of wants){
+  if(plans.length<count)for(const want of wants){
     reportAttempt()
     const plan=generateOne(model,want.family,want.seed,model.seed.split('-')[0],false,true,undefined,formVersion)
     if(plan){plan.planSeed=want.seed;plan.planRecipe={family:want.family,seed:want.seed,version:'resplan-ridge-retrieval-v1'}}
     add(plan)
-    if(plans.length>=count*3)break
+    if(plans.length>=count*2)break
   }
   // Difficult plots retain the existing validated search as a bounded fallback.
   if(plans.length<count)for(const want of wants.slice(0,count*2)){
@@ -239,7 +347,11 @@ export function distinctDirectionPlans(model:CanonicalModel,count=4,formVersion?
     if(plans.length>=count)break
   }
   const selected=plans.filter(p=>horizontalPlan(p.plan)).slice(0,Math.min(2,count))
-  for(const candidate of diversePlans(plans,plans.length))if(!selected.includes(candidate)&&selected.length<count)selected.push(candidate)
+  while(selected.length<count && selected.length<plans.length){
+    const available=plans.filter(p=>!selected.includes(p))
+    const previous=selected.map(p=>p.plan)
+    selected.push(available.map(p=>({p,score:rankDirection(p.plan,previous)})).sort((a,b)=>b.score-a.score)[0].p)
+  }
   selected.forEach((p,index)=>onPlan?.(p.plan,index))
   return selected
 }
@@ -370,7 +482,13 @@ export function generate(model: CanonicalModel, opts: Strategy | GenerateOpts = 
     return generate(model,{...(typeof opts==='string'?{strategy:opts}:opts),formVersion:SITE_FORM_VERSION})
   if(typeof opts!=='string' && opts.recipe){
     const recipe=opts.recipe
-    const replay=generateOne(model,recipe.family,recipe.seed,model.seed.split('-')[0],false,true,undefined,opts.formVersion,recipe.frontage)
+    if(recipe.composition && model.brief.style.character==='modern-box'){
+      const brief=structuredClone(model.brief)
+      if(recipe.composition==='auto')delete brief.style.composition
+      else brief.style.composition=recipe.composition
+      model=compile(brief)
+    }
+    const replay=generateOne(model,recipe.family,recipe.seed,model.seed.split('-')[0],false,true,undefined,opts.formVersion,recipe.frontage,recipe.arrangement)
     if(replay && validate(replay).hardChecksPass){replay.planSeed=opts.seed??recipe.seed;replay.planRecipe={...recipe};return replay}
     // Stale/invalid recipes do not bypass any hard check.
     return generate(model,{...opts,recipe:undefined})
@@ -403,7 +521,7 @@ export function generate(model: CanonicalModel, opts: Strategy | GenerateOpts = 
   return pool.reduce((a, b) => ((model.brief.site.openSpace?.mode === 'maxBuild' ? b.design.coveredFootprintSqm > a.design.coveredFootprintSqm : score(b) > score(a)) ? b : a)).design
 }
 
-export function generateOne(model: CanonicalModel, family: PlateFamily, seed: number, briefKey: string, force = false, learned = true, existing?: ExistingStructure, formVersion?: FormVersion,frontage?:'wide'): Design | null {
+export function generateOne(model: CanonicalModel, family: PlateFamily, seed: number, briefKey: string, force = false, learned = true, existing?: ExistingStructure, formVersion?: FormVersion,frontage?:'wide',arrangement?:Arrangement): Design | null {
   const proposal = learned && !force && !existing ? proposePlan(model,seed) : null
   const choices = WING_FAMILIES.includes(family) ? layoutChoices(model, seed, family!=='twin-wing') : undefined
   if (choices) model = layoutProgramme(model,choices)
@@ -419,6 +537,7 @@ export function generateOne(model: CanonicalModel, family: PlateFamily, seed: nu
 
   const plan = planVilla(model, {
     ...(frontage?{frontage}:{}),
+    ...(arrangement?{arrangement}:{}),
     ...(formVersion && !existing ? {formVersion,formSeed:seed}:{}),
     ...(existing ? {existing} : {}),
     ...(proposal ? {proposal}:{}),
